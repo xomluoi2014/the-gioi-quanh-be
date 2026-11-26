@@ -654,16 +654,11 @@
 
   .prompt-side { display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; justify-content: center; }
   .star-badge {
-    height: 29px; padding: 0 10px; border-radius: 11px; background: #FEF9C3; border: 1.5px solid #FDE047;
-    color: #A16207; font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-    box-shadow: 0 2px 0 #FACC15;
+    min-height: 44px; padding: 0 13px; border-radius: 14px; background: #FEF9C3; border: 1.8px solid #FDE047;
+    color: #A16207; font-size: 15px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    box-shadow: 0 3px 0 #FACC15;
   }
   .star-badge.pop { animation: starPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
-  .clue-btn {
-    height: 29px; padding: 0 10px; border-radius: 11px; background: #F3E8FF; border: 1.5px solid #D8B4FE;
-    color: #6B21A8; font-family: inherit; font-size: 12px; font-weight: 700;
-    display: inline-flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer; box-shadow: 0 2px 0 #C084FC;
-  }
 
   .board-wrap {
     flex: 1;
@@ -900,7 +895,7 @@
     .dice-sub { display: none; }
     .prompt-card { min-height: 46px; padding: 5px 11px; }
     .prompt-side { flex-direction: row; align-items: center; }
-    .star-badge, .clue-btn { height: 40px; }
+    .star-badge { min-height: 40px; height: 42px; }
     .choices-grid[data-count="2"], .choices-grid[data-count="3"], .choices-grid[data-count="4"] { max-width: 100%; grid-template-rows: minmax(0, 1fr); }
     .choices-grid[data-count="2"] { grid-template-columns: repeat(2, 1fr); }
     .choices-grid[data-count="3"] { grid-template-columns: repeat(3, 1fr); }
@@ -924,7 +919,7 @@
   body.css-landscape .dice-sub { display: none; }
   body.css-landscape .prompt-card { min-height: 46px; padding: 5px 11px; }
   body.css-landscape .prompt-side { flex-direction: row; align-items: center; }
-  body.css-landscape .star-badge, body.css-landscape .clue-btn { height: 40px; }
+  body.css-landscape .star-badge { min-height: 40px; height: 42px; }
   body.css-landscape .choices-grid[data-count="2"], body.css-landscape .choices-grid[data-count="3"], body.css-landscape .choices-grid[data-count="4"] { max-width: 100%; grid-template-rows: minmax(0, 1fr); }
   body.css-landscape .choices-grid[data-count="2"] { grid-template-columns: repeat(2, 1fr); }
   body.css-landscape .choices-grid[data-count="3"] { grid-template-columns: repeat(3, 1fr); }
@@ -2123,4 +2118,66 @@
     25% { transform: translateX(-3px); }
     50% { transform: translateX(3px); }
     75% { transform: translateX(-2px); }
+  }
+
+  /* ==================== V10.1: KID-PROOF SCREEN LOCK FOR LEARN & QUIZ MODES ==================== */
+  .tool-btn.btn-kid-lock {
+    background: #FFFBEB;
+    border-color: #FCD34D;
+    color: #B45309;
+  }
+  .tool-btn.btn-kid-lock:hover {
+    background: #FEF3C7;
+  }
+
+  .kid-unlock-anchor {
+    position: fixed;
+    top: max(10px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    z-index: 65;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    opacity: 0.62;
+    transition: opacity 0.2s ease;
+  }
+  body.kid-lock-active .kid-unlock-anchor {
+    display: flex;
+  }
+  body.kid-lock-active .kid-unlock-anchor.holding,
+  body.kid-lock-active .kid-unlock-anchor.hint-active {
+    opacity: 1;
+  }
+
+  /* Ẩn toàn bộ thanh chức năng & nút phụ khi bật Khóa Bé Chơi */
+  body.kid-lock-active .topbar,
+  body.kid-lock-active #learnFilterStack,
+  body.kid-lock-active #vipDemoBanner,
+  body.kid-lock-active .sub-nav-row,
+  body.kid-lock-active #numExtraBar,
+  body.kid-lock-active .quiz-status-strip {
+    display: none !important;
+  }
+
+  /* Tối ưu lại khoảng trống trên Học & Đố bé khi màn hình đã được giải phóng */
+  body.kid-lock-active .app-shell {
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  body.kid-lock-active #learnView .learn-main {
+    padding-top: 8px;
+    padding-bottom: 10px;
+  }
+  body.kid-lock-active #learnView .stage-card {
+    max-height: none;
+  }
+  body.kid-lock-active #learnView .dice-col {
+    justify-content: center;
+  }
+  /* Chừa khe nhỏ góc trên phải ở màn Đố bé để ổ khóa 38px không che mất ô ngôi sao */
+  body.kid-lock-active #quizView .prompt-bar {
+    padding-right: 46px;
+  }
+  body.kid-lock-active #quizView .board-wrap {
+    padding-top: 8px;
   }

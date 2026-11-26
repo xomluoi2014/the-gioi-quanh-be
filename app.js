@@ -145,6 +145,13 @@ window.HLApp = (function() {
     isCssLandscape: false,
     isOrientationLocked: false,
     softFullscreenShield: false,
+    kidLocked: false,
+    kidUnlockHoldTimer: null,
+    kidUnlockHintTimer: null,
+    kidUnlockHolding: false,
+    learnLoadToken: 0,
+    quizLoadToken: 0,
+    svgNetLoadingCount: 0,
     fsGuardPushed: false,
     wakeLockSentinel: null,
     activeQuizPointerId: null,
@@ -411,9 +418,11 @@ window.HLApp = (function() {
   }
 
   // Lazy-load SVGs for a topic with IndexedDB cache keyed by DATA_VERSION
-  function ensureTopicSvgsLoaded(topicId) {
+  function ensureTopicSvgsLoaded(topicId, loaderMsg) {
     if (!topicId || S.loadedSvgTopics[topicId]) return Promise.resolve();
-    var hasAnySvg = (topicId === '__BADGES__') ? S.badges.some(function(b) { return b.hasSvg; }) : S.items.some(function(it) { return it.topicId === topicId && it.hasSvg; });
+    var hasAnySvg = (topicId === '__BADGES__')
+      ? S.badges.some(function(b) { return b.hasSvg; })
+      : S.items.some(function(it) { return it.topicId === topicId && it.hasSvg; });
     if (!hasAnySvg) { S.loadedSvgTopics[topicId] = true; return Promise.resolve(); }
 
     var cacheKey = 'svg_' + topicId + '_v' + (S.config.DATA_VERSION || '1');
@@ -423,25 +432,55 @@ window.HLApp = (function() {
         S.loadedSvgTopics[topicId] = true;
         return;
       }
+      var shouldShowSpinner = (loaderMsg !== false);
+      if (shouldShowSpinner) {
+        S.svgNetLoadingCount++;
+        var defaultMsg = 'Đang tải hình ảnh... Vui lòng chờ trong giây lát!';
+        if (topicId === '__BADGES__') {
+          defaultMsg = 'Đang tải hình ảnh Huy hiệu... Vui lòng chờ trong giây lát!';
+        } else {
+          var tObj = getTopicById(topicId);
+          if (tObj && tObj.nameVN) {
+            defaultMsg = 'Đang tải hình ảnh "' + tObj.nameVN + '"... Chờ trong giây lát nhé!';
+          }
+        }
+        showLoader(typeof loaderMsg === 'string' && loaderMsg ? loaderMsg : defaultMsg);
+      }
+
       return new Promise(function(resolve) {
+        var finishNet = function() {
+          if (shouldShowSpinner) {
+            S.svgNetLoadingCount = Math.max(0, S.svgNetLoadingCount - 1);
+            if (S.svgNetLoadingCount === 0) hideLoader();
+          }
+          resolve();
+        };
         google.script.run
           .withSuccessHandler(function(res) {
-            if (res && res.kicked) { handleSessionKicked(res.error); resolve(); return; }
+            if (res && res.kicked) {
+              if (shouldShowSpinner) { S.svgNetLoadingCount = 0; hideLoader(); }
+              handleSessionKicked(res.error);
+              resolve();
+              return;
+            }
             if (res && res.ok && res.svgs) {
               Object.keys(res.svgs).forEach(function(k) { S.svgCache[k] = res.svgs[k]; });
               S.loadedSvgTopics[topicId] = true;
               idbPut(IDB_STORE_SVG, cacheKey, res.svgs);
             }
-            resolve();
+            finishNet();
           })
-          .withFailureHandler(function() { resolve(); })
+          .withFailureHandler(function() {
+            finishNet();
+            showToast('⚠️ Tải hình hơi chậm, hãy thử bấm lại chủ đề nhé!');
+          })
           .apiGetTopicSvgs(S.auth, topicId);
       });
     });
   }
 
-  function ensureTopicsSvgsLoaded(topicIds) {
-    return Promise.all(topicIds.map(function(tid) { return ensureTopicSvgsLoaded(tid); }));
+  function ensureTopicsSvgsLoaded(topicIds, loaderMsg) {
+    return Promise.all(topicIds.map(function(tid) { return ensureTopicSvgsLoaded(tid, loaderMsg); }));
   }
 
   // =========================================================================
@@ -1287,7 +1326,12 @@ window.HLApp = (function() {
     } else {
       banner.style.display = 'none';
     }
-    ensureTopicSvgsLoaded(topicId).then(function() {
+    var myLearnToken = ++S.learnLoadToken;
+    var loadMsg = topic
+      ? ('Đang tải hình ảnh "' + topic.nameVN + '"... Chờ trong giây lát nhé!')
+      : 'Đang tải hình ảnh... Chờ trong giây lát nhé!';
+    ensureTopicSvgsLoaded(topicId, loadMsg).then(function() {
+      if (myLearnToken !== S.learnLoadToken) return;
       resetLearnTurn(true);
     });
   }
@@ -1744,7 +1788,9 @@ window.HLApp = (function() {
       });
     }
 
-    ensureTopicsSvgsLoaded(Array.from(neededTopicsSet)).then(function() {
+    var myQuizToken = ++S.quizLoadToken;
+    ensureTopicsSvgsLoaded(Array.from(neededTopicsSet), 'Đang tải hình ảnh chủ đề Đố bé... Chờ trong giây lát nhé!').then(function() {
+      if (myQuizToken !== S.quizLoadToken) return;
       if (S.quizMistakeOnly) {
         var mSet2 = new Set(mistakeIds);
         S.quizPool = S.items.filter(function(x) { return mSet2.has(x.id); });
@@ -2325,8 +2371,11 @@ window.HLApp = (function() {
   function isFullscreenNow() {
     return !!(document.fullscreenElement || document.webkitFullscreenElement);
   }
-  function isShieldActive() {
+  function isFullscreenOnlyActive() {
     return isFullscreenNow() || !!S.softFullscreenShield;
+  }
+  function isShieldActive() {
+    return isFullscreenOnlyActive() || !!S.kidLocked;
   }
   function isEditableEl(el) {
     return !!(el && el.closest && el.closest('input, textarea, select, [contenteditable="true"]'));
@@ -2361,7 +2410,7 @@ window.HLApp = (function() {
   }
 
   function updateFullscreenUI() {
-    var fs = isShieldActive();
+    var fs = isFullscreenOnlyActive();
     $('btnFullscreen').classList.toggle('active', fs);
     $('fsLabel').textContent = fs ? 'Thu nhỏ' : 'Toàn màn';
     $('fsEnterIcon').style.display = fs ? 'none' : 'block';
@@ -2379,6 +2428,98 @@ window.HLApp = (function() {
       S.fsGuardPushed = false;
       S.activeQuizPointerId = null;
       releaseScreenWakeLock();
+    }
+  }
+
+  function clearKidLockTimers() {
+    clearTimeout(S.kidUnlockHoldTimer); S.kidUnlockHoldTimer = null;
+    clearTimeout(S.kidUnlockHintTimer); S.kidUnlockHintTimer = null;
+    S.kidUnlockHolding = false;
+  }
+
+  function flashKidLockHint(msg) {
+    if (!S.kidLocked) return;
+    var anc = $('kidUnlockAnchor');
+    var hint = $('kidUnlockHint');
+    if (anc) anc.classList.add('hint-active');
+    if (hint && msg) {
+      hint.textContent = msg;
+      hint.classList.add('show');
+    }
+    clearTimeout(S.kidUnlockHintTimer);
+    S.kidUnlockHintTimer = setTimeout(function() {
+      if (!S.kidUnlockHolding) {
+        if (hint) hint.classList.remove('show');
+        if (anc) anc.classList.remove('hint-active');
+      }
+    }, 2200);
+  }
+
+  function setKidLock(locked, silent) {
+    clearKidLockTimers();
+    S.kidLocked = !!locked;
+    var btn = $('btnKidUnlock');
+    var anc = $('kidUnlockAnchor');
+    var hint = $('kidUnlockHint');
+    if (btn) btn.classList.remove('holding', 'shake');
+    if (anc) anc.classList.remove('holding', 'hint-active');
+    if (hint) hint.classList.remove('show');
+
+    document.body.classList.toggle('kid-lock-active', S.kidLocked);
+    syncFullscreenShield();
+
+    if (S.kidLocked) {
+      // Đóng mọi bảng nổi nếu đang mở để giao diện sạch hoàn toàn cho bé
+      ['topicPickerModal', 'groupPickerModal', 'catalogModal', 'quizSetupModal', 'settingsModal'].forEach(function(id) {
+        var el = $(id);
+        if (el) el.classList.remove('open');
+      });
+      flashKidLockHint('Đã khóa · Giữ 1,5s để mở');
+    } else if (!silent) {
+      showToast('🔓 Đã mở khóa giao diện!');
+    }
+  }
+
+  function startKidUnlockHold() {
+    if (!S.kidLocked || S.kidUnlockHolding) return;
+    S.kidUnlockHolding = true;
+    clearTimeout(S.kidUnlockHintTimer);
+    var btn = $('btnKidUnlock');
+    var anc = $('kidUnlockAnchor');
+    var hint = $('kidUnlockHint');
+    if (anc) anc.classList.add('holding', 'hint-active');
+    if (btn) {
+      btn.classList.remove('holding', 'shake');
+      void btn.offsetWidth;
+      btn.classList.add('holding');
+    }
+    if (hint) {
+      hint.textContent = 'Đang mở khóa...';
+      hint.classList.add('show');
+    }
+    clearTimeout(S.kidUnlockHoldTimer);
+    S.kidUnlockHoldTimer = setTimeout(function() {
+      if (S.kidLocked && S.kidUnlockHolding) {
+        setKidLock(false, false);
+      }
+    }, 1500);
+  }
+
+  function cancelKidUnlockHold(wasQuickTap) {
+    if (!S.kidUnlockHolding) return;
+    S.kidUnlockHolding = false;
+    clearTimeout(S.kidUnlockHoldTimer); S.kidUnlockHoldTimer = null;
+    var btn = $('btnKidUnlock');
+    var anc = $('kidUnlockAnchor');
+    if (btn) btn.classList.remove('holding');
+    if (anc) anc.classList.remove('holding');
+    if (S.kidLocked) {
+      if (wasQuickTap && btn) {
+        btn.classList.remove('shake');
+        void btn.offsetWidth;
+        btn.classList.add('shake');
+      }
+      flashKidLockHint('Giữ 1,5s để mở khóa');
     }
   }
 
@@ -2518,6 +2659,11 @@ window.HLApp = (function() {
         try { history.pushState({ hlFsGuard: true }, '', location.href); } catch (e) {}
         return;
       }
+      if (S.kidLocked) {
+        try { history.pushState({ hlFsGuard: true }, '', location.href); } catch (e) {}
+        flashKidLockHint('Đang khóa · Giữ 1,5s để mở');
+        return;
+      }
       if (isShieldActive()) {
         try { history.pushState({ hlFsGuard: true }, '', location.href); } catch (e) {}
         showToast('🔒 Đang ở Toàn màn hình — bấm "Thu nhỏ" nếu muốn thoát!');
@@ -2638,6 +2784,7 @@ window.HLApp = (function() {
     updateAdminButtonVisibility();
     $('devicePickScreen').style.display = 'none';
     if (effDevice === 'tv' && window.HLFeatures) {
+      if (S.kidLocked) setKidLock(false, true);
       $('appRoot').style.display = 'none';
       window.HLFeatures.openTvLauncher();
     } else {
@@ -2719,6 +2866,7 @@ window.HLApp = (function() {
 
   function handleSessionKicked(msg) {
     if (!S.auth && !S.user) return;
+    if (S.kidLocked) setKidLock(false, true);
     clearTimeout(S.langSyncTimer); S.langSyncTimer = null;
     stopUnifiedProgressSyncLoop();
     stopAllSpeech();
@@ -2892,8 +3040,29 @@ window.HLApp = (function() {
     $('catalogModal').onclick = function(e) { if (e.target === $('catalogModal')) $('catalogModal').classList.remove('open'); };
 
     // Fullscreen & Rotate
+    $('btnKidLock').onclick = function() {
+      unlockAudio();
+      setKidLock(true, false);
+    };
+    var kidUnlockBtn = $('btnKidUnlock');
+    kidUnlockBtn.addEventListener('pointerdown', function(e) {
+      if (!S.kidLocked) return;
+      e.preventDefault();
+      e.stopPropagation();
+      startKidUnlockHold();
+    });
+    kidUnlockBtn.addEventListener('pointerup', function(e) {
+      if (!S.kidLocked) return;
+      e.preventDefault();
+      e.stopPropagation();
+      cancelKidUnlockHold(true);
+    });
+    kidUnlockBtn.addEventListener('pointercancel', function() { cancelKidUnlockHold(false); });
+    kidUnlockBtn.addEventListener('pointerleave', function() { cancelKidUnlockHold(false); });
+    kidUnlockBtn.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+
     $('btnFullscreen').onclick = async function() {
-      if (isShieldActive()) {
+      if (isFullscreenOnlyActive()) {
         S.softFullscreenShield = false;
         if (isFullscreenNow()) await exitFullscreenSafe();
         if (S.isOrientationLocked && screen.orientation && screen.orientation.unlock) {
@@ -3065,12 +3234,6 @@ window.HLApp = (function() {
         if (S.mode === 'quiz' && !S.isRoundSolved && !S.isQuizPaused) scheduleQuestionRepeat(5800);
       });
     };
-    $('btnClue').onclick = function() {
-      if (!S.quizTarget) return;
-      unlockAudio();
-      playItemSound(S.quizTarget);
-      showToast('🎵 Nghe tiếng gợi ý đoán xem là gì nhé!');
-    };
     $('btnChoices').onclick = function() {
       unlockAudio();
       S.numChoices = S.numChoices === 2 ? 3 : (S.numChoices === 3 ? 4 : 2);
@@ -3158,6 +3321,7 @@ window.HLApp = (function() {
     $('btnLogout').onclick = function() {
       if (!confirm('Đăng xuất khỏi tài khoản này?')) return;
       flushProgressSync(true);
+      if (S.kidLocked) setKidLock(false, true);
       clearTimeout(S.langSyncTimer); S.langSyncTimer = null;
       stopUnifiedProgressSyncLoop();
       stopAllSpeech();
@@ -3306,6 +3470,7 @@ window.HLApp = (function() {
     saveLocalProgressCache: saveLocalProgressCache,
     saveLocalLangPrefs: saveLocalLangPrefs,
     handleSessionKicked: handleSessionKicked,
+    setKidLock: setKidLock,
     reloadBundleFromAdmin: reloadBundleFromAdmin,
     ensureTopicSvgsLoaded: ensureTopicSvgsLoaded,
     ensureTopicsSvgsLoaded: ensureTopicsSvgsLoaded,

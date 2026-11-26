@@ -113,7 +113,7 @@ window.HLFeatures = (function() {
     var app = getApp();
     var S = getS();
     $('badgesModal').classList.add('open');
-    app.ensureTopicSvgsLoaded('__BADGES__').then(function() {
+    app.ensureTopicSvgsLoaded('__BADGES__', 'Đang tải hình ảnh Huy hiệu... Chờ trong giây lát nhé!').then(function() {
       renderBadgesGrid();
     });
     renderBadgesGrid();
@@ -177,7 +177,7 @@ window.HLFeatures = (function() {
     });
     if (!newlyEarned.length) return;
     var badge = newlyEarned[newlyEarned.length - 1];
-    app.ensureTopicSvgsLoaded('__BADGES__').then(function() {
+    app.ensureTopicSvgsLoaded('__BADGES__', false).then(function() {
       renderBadgeVisualInto($('badgePopVisual'), badge);
       $('badgePopName').textContent = badge.nameVN;
       $('badgePopEn').textContent = badge.nameEN || '';
@@ -797,7 +797,7 @@ window.HLFeatures = (function() {
     var neededTopics = Array.from(new Set(rawItems.map(function(x) { return x.topicId; })));
     app.showLoader('Đang chuẩn bị trình chiếu ' + rawItems.length + ' thẻ...');
 
-    app.ensureTopicsSvgsLoaded(neededTopics).then(function() {
+    app.ensureTopicsSvgsLoaded(neededTopics, false).then(function() {
       app.hideLoader();
       S.slidePlaylist = (S.slideShuffle && !demoLockedTopic) ? app.shuffleArr(rawItems) : rawItems.slice();
       S.slideDemoLockedTopic = demoLockedTopic || null;
