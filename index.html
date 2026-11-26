@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>Thế Giới Quanh Bé — Học & Đố Vui</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Bungee&family=Chakra+Petch:wght@700&family=Comfortaa:wght@700&family=Fredoka:wght@600;700&family=Merriweather:wght@900&family=Patrick+Hand&family=Playfair+Display:wght@900&display=swap" rel="stylesheet">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Thế Giới Quanh Bé">
+  <meta name="theme-color" content="#16A34A">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="styles.css?v=10">
+</head>
+<body class="device-phone">
+  <div class="bg-stage" id="bgStage" data-preset="forest" aria-hidden="true">
+    <div class="bg-image-layer" id="bgImageLayer"></div>
+    <div class="bg-image-veil"></div>
+    <div class="bg-preset preset-polka"></div>
+    <div class="bg-preset preset-forest">
+      <div class="forest-sun"></div>
+      <svg class="forest-canopy" viewBox="0 0 800 120" preserveAspectRatio="none">
+        <path d="M0 0 H800 V32 Q740 82 660 44 Q580 12 500 54 Q420 88 330 42 Q240 6 150 56 Q70 92 0 42 Z" fill="#86EFAC"/>
+        <path d="M0 0 H800 V18 Q720 58 620 26 Q510 0 420 34 Q310 62 210 22 Q100 0 0 30 Z" fill="#4ADE80"/>
+      </svg>
+      <svg class="forest-hills" viewBox="0 0 800 240" preserveAspectRatio="none">
+        <path d="M0 130 Q180 55 380 118 T800 102 V240 H0 Z" fill="#95D5B2"/>
+        <path d="M0 165 Q230 105 460 158 T800 144 V240 H0 Z" fill="#74C69D"/>
+        <path d="M0 205 Q260 162 520 198 T800 184 V240 H0 Z" fill="#52B788"/>
+      </svg>
+    </div>
+    <div class="bg-preset preset-waves">
+      <svg class="ocean-waves" viewBox="0 0 800 220" preserveAspectRatio="none">
+        <path d="M0 90 Q120 45 240 90 T480 90 T720 90 T960 90 V220 H0 Z" fill="rgba(56,189,248,0.35)"/>
+        <path d="M0 135 Q140 95 280 135 T560 135 T840 135 V220 H0 Z" fill="rgba(14,165,233,0.35)"/>
+        <path d="M0 175 Q160 145 320 175 T640 175 T960 175 V220 H0 Z" fill="rgba(2,132,199,0.32)"/>
+      </svg>
+    </div>
+  </div>
+
+  <canvas id="fxCanvas" aria-hidden="true"></canvas>
+  <audio id="ttsAudio" preload="auto"></audio>
+  <audio id="ttsAudio2" preload="auto"></audio>
+  <audio id="sfxAudio" preload="none"></audio>
+  <div class="toast" id="toast"></div>
+
+  <div class="global-loader show" id="globalLoader">
+    <div class="loader-box">
+      <div class="loader-spin">🌟</div>
+      <div class="loader-text" id="loaderText">Đang kết nối kho học liệu...</div>
+    </div>
+  </div>
+
+  <!-- 1. MÀN HÌNH ĐĂNG NHẬP -->
+  <section class="auth-screen" id="loginScreen" style="display:none;">
+    <div class="auth-card">
+      <div class="auth-icons">🦁 🚒 🔢 🎨</div>
+      <h1 class="auth-title" id="loginAppTitle">Thế Giới Quanh Bé — Học & Đố Vui</h1>
+      <p class="auth-sub">Đăng nhập tài khoản được cấp để học và chơi cùng bé</p>
+
+      <form id="loginForm" class="auth-form" autocomplete="on">
+        <div class="field-group">
+          <label for="loginUser">Tên đăng nhập</label>
+          <input type="text" id="loginUser" class="auth-input" placeholder="Nhập tên đăng nhập..." required autocomplete="username">
+        </div>
+        <div class="field-group">
+          <label for="loginPass">Mật khẩu</label>
+          <div class="pass-input-wrap">
+            <input type="password" id="loginPass" class="auth-input pass-with-eye" placeholder="Nhập mật khẩu..." required autocomplete="current-password">
+            <button type="button" class="pass-eye-btn" id="btnTogglePass" title="Hiện / Ẩn mật khẩu" aria-label="Hiện hoặc ẩn mật khẩu">
+              <svg id="eyeOpenIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg id="eyeCloseIcon" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-10-8-10-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <label class="auth-remember-row">
+          <input type="checkbox" id="loginRemember" checked>
+          <span>Nhớ mật khẩu &amp; tự động đăng nhập lần sau</span>
+        </label>
+
+        <div class="auth-error" id="loginError" style="display:none;"></div>
+
+        <div class="login-contact-box" id="loginContactBox" style="display:none;">
+          <a id="loginZaloBtn" href="#" target="_blank" rel="noopener noreferrer" class="zalo-contact-btn" style="display:none;">💬 Liên hệ Zalo / Chủ sở hữu</a>
+          <img id="loginQrImg" class="contact-qr-img" style="display:none;" referrerpolicy="no-referrer" alt="Mã QR liên hệ">
+        </div>
+
+        <button type="submit" class="auth-submit-btn" id="btnLoginSubmit">🔓 ĐĂNG NHẬP</button>
+      </form>
+
+      <div class="auth-notice">
+        🔒 <strong>Bảo mật thiết bị:</strong> Mỗi tài khoản người dùng chỉ được gắn cố định trên <strong>1 trình duyệt duy nhất</strong>.
+        Vui lòng mở bằng trình duyệt thường (không dùng tab Ẩn danh).
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. CHỌN THIẾT BỊ LẦN ĐẦU (ĐIỆN THOẠI / IPAD / TIVI) -->
+  <section class="auth-screen" id="devicePickScreen" style="display:none;">
+    <div class="auth-card wide-3">
+      <div class="auth-icons">📱 📲 📺</div>
+      <h2 class="auth-title">Bé đang dùng thiết bị nào?</h2>
+      <p class="auth-sub">Hệ thống sẽ lưu lựa chọn này vào tài khoản để tối ưu giao diện mỗi lần mở. Bạn luôn có thể đổi lại trong mục <strong>⚙️ Cài đặt</strong>.</p>
+
+      <div class="device-grid cols-3">
+        <button type="button" class="device-choice-card" id="btnPickPhone">
+          <span class="dc-emoji">📱</span>
+          <span class="dc-title">Điện thoại</span>
+          <span class="dc-desc">Đủ Học, Đố bé &amp; Chiếu, gọn gàng màn hình nhỏ</span>
+        </button>
+
+        <button type="button" class="device-choice-card" id="btnPickIpad">
+          <span class="dc-emoji">📲</span>
+          <span class="dc-title">iPad / Máy tính</span>
+          <span class="dc-desc">Thẻ 3D cỡ đại, bố cục ngang rộng rãi màn hình lớn</span>
+        </button>
+
+        <button type="button" class="device-choice-card tv-choice" id="btnPickTv">
+          <span class="dc-emoji">📺</span>
+          <span class="dc-title">Tivi (Chỉ chiếu)</span>
+          <span class="dc-desc">Chỉ chế độ Trình chiếu tự động, nút to dễ bấm Remote TV</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <div class="app" id="appRoot" style="display:none;">
+  <header class="topbar">
+    <div class="topbar-row topbar-row-1">
+      <div class="mode-switch" role="tablist">
+        <button type="button" class="mode-btn active" id="btnModeLearn" role="tab">🎲 Học</button>
+        <button type="button" class="mode-btn" id="btnModeQuiz" role="tab">🎯 Đố bé</button>
+        <button type="button" class="mode-btn" id="btnModeSlide" role="tab">📺 Chiếu</button>
+      </div>
+
+      <div class="topbar-right-1">
+        <button type="button" class="tool-btn btn-lang" id="btnLangCycle" title="Đổi ngôn ngữ đọc">
+          <span id="langCycleLabel"><svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#DA251D"/><polygon points="15,4 16.6,8.8 21.6,8.8 17.5,11.8 19.1,16.6 15,13.6 10.9,16.6 12.5,11.8 8.4,8.8 13.4,8.8" fill="#FFFF00"/></svg>+<svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#012169"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#FFF" stroke-width="4.2"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#C8102E" stroke-width="2"/><path d="M15,0 V20 M0,10 H30" stroke="#FFF" stroke-width="6"/><path d="M15,0 V20 M0,10 H30" stroke="#C8102E" stroke-width="3.6"/></svg><span class="hide-xs">Song ngữ</span></span>
+        </button>
+
+        <button type="button" class="tool-btn btn-badges-top" id="btnOpenBadges" title="Bộ sưu tập Huy hiệu của bé">
+          <span>🏅</span><span id="badgeEarnedCount">0</span>
+        </button>
+
+        <span class="daily-time-pill" id="dailyTimePill" style="display:none;" title="Thời gian chơi còn lại hôm nay">⏱️ 30p</span>
+
+        <button type="button" class="tool-btn icon-only" id="btnOpenSettings" title="Cài đặt &amp; Tiến độ">⚙️</button>
+        <button type="button" class="tool-btn btn-admin-open" id="btnOpenAdmin" style="display:none;" title="Mở trang Quản trị">🛠️ <span>Admin</span></button>
+      </div>
+    </div>
+
+    <div class="topbar-row topbar-row-2">
+      <button type="button" class="tool-btn grow" id="btnCatalog" title="Xem toàn bộ danh sách">
+        <span>📋</span><span id="catalogBtnLabel">Danh sách</span>
+      </button>
+      <button type="button" class="tool-btn grow btn-wait-speech active" id="btnWaitSpeech" title="Tích chọn: Bé phải nghe hết câu thoại mới được chuyển thẻ.">
+        <span id="waitSpeechIcon">☑️</span><span id="waitSpeechLabel">Nghe hết</span>
+      </button>
+      <button type="button" class="tool-btn icon-only-xs active" id="btnAutoSpeak" title="Tự động đọc khi lật thẻ">
+        <span id="autoSpeakIcon">🔊</span><span class="hide-xs" id="autoSpeakText">Tự đọc</span>
+      </button>
+
+      <button type="button" class="tool-btn grow btn-setup-quiz" id="btnOpenQuizSetup" style="display:none;" title="Mở bảng chọn chủ đề &amp; nhóm đố">
+        <span>📝</span><span>Chọn đề</span>
+      </button>
+      <button type="button" class="tool-btn grow btn-choices" id="btnChoices" style="display:none;" title="Đổi số thẻ đáp án (2/3/4)">
+        <span>🃏</span><span id="choicesLabel">3 thẻ</span>
+      </button>
+      <button type="button" class="tool-btn icon-only" id="btnPause" style="display:none;" title="Tạm dừng / Tiếp tục loa hỏi">
+        <span id="pauseBtnIcon">⏸️</span>
+      </button>
+
+      <button type="button" class="tool-btn icon-only-xs" id="btnFullscreen" title="Mở toàn màn hình">
+        <svg id="fsEnterIcon" class="tool-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        <svg id="fsExitIcon" class="tool-svg" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        <span class="hide-xs" id="fsLabel">Toàn màn</span>
+      </button>
+
+      <button type="button" class="tool-btn icon-only-xs" id="btnRotate" title="Xoay ngang màn hình">
+        <svg class="tool-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="10" rx="2"/><path d="M9 3h6l-2-2"/><path d="M15 21H9l2 2"/></svg>
+        <span class="hide-xs" id="rotateLabel">Xoay</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="dual-picker-row" id="learnFilterStack">
+    <button type="button" class="dual-pick-btn dual-pick-topic" id="btnOpenTopicPicker" title="Bấm để đổi Chủ đề học tập">
+      <span class="dp-icon" id="topicPickIcon">🦁</span>
+      <span class="dp-text" id="topicPickLabel">Chủ đề</span>
+      <span class="dp-caret">▾</span>
+    </button>
+    <button type="button" class="dual-pick-btn dual-pick-group" id="btnOpenGroupPicker" title="Bấm để đổi Nhóm trong chủ đề">
+      <span class="dp-icon" id="groupPickIcon">✨</span>
+      <span class="dp-text" id="groupPickLabel">Tất cả</span>
+      <span class="dp-caret">▾</span>
+    </button>
+  </div>
+
+  <div class="vip-demo-banner" id="vipDemoBanner" style="display:none;">
+    <span id="vipDemoBannerText">🔒 Đang xem thử 3 thẻ đầu của Chủ đề VIP</span>
+    <button type="button" class="vip-demo-unlock-btn" id="btnDemoUnlockNow">🔓 Mở khóa ngay</button>
+  </div>
+
+  <section class="view-panel active" id="learnView">
+    <main class="learn-main">
+      <section class="stage-col">
+        <div class="stage-card habitat-forest" id="stageCard" role="button" tabindex="0" aria-label="Chạm vào hình để nghe tiếng">
+          <div class="card-header">
+            <span class="card-badge" id="cardBadge">Nhóm</span>
+            <span class="sound-hint" id="soundHint">🔊 Nghe tiếng</span>
+          </div>
+          <div class="item-visual" id="itemVisual"></div>
+        </div>
+
+        <div class="num-extra-bar" id="numExtraBar">
+          <input type="number" id="quickNumJump" class="num-mini-input" min="1" max="100" placeholder="Số 1-100">
+          <button type="button" class="num-mini-btn" id="btnQuickNumGo">Hiện số</button>
+          <button type="button" class="num-mini-btn" id="btnChangeNumFont">✨ Đổi kiểu chữ</button>
+        </div>
+
+        <button type="button" class="speak-btn" id="btnSpeak" aria-label="Đọc tên">
+          <span class="speaker-circle" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" fill-opacity="0.18"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          </span>
+          <span class="speak-label">
+            <span class="speak-main" id="itemNameVN">...</span>
+            <span class="speak-en-sub" id="itemNameEN" style="display:none;"></span>
+            <span class="speak-sub" id="speakSub">Bấm loa để nghe đọc lại</span>
+          </span>
+        </button>
+      </section>
+
+      <section class="dice-col">
+        <button type="button" class="dice-launch-btn" id="btnDice" aria-label="Tung xúc xắc ngẫu nhiên không lặp">
+          <div class="dice-scene" aria-hidden="true">
+            <div class="dice-cube" id="diceCube">
+              <div class="dice-face f-1"><span></span><span></span><span></span><span></span><span class="pip red"></span><span></span><span></span><span></span><span></span></div>
+              <div class="dice-face f-2"><span class="pip"></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span class="pip"></span></div>
+              <div class="dice-face f-3"><span class="pip"></span><span></span><span></span><span></span><span class="pip"></span><span></span><span></span><span></span><span class="pip"></span></div>
+              <div class="dice-face f-4"><span class="pip"></span><span></span><span class="pip"></span><span></span><span></span><span></span><span class="pip"></span><span></span><span class="pip"></span></div>
+              <div class="dice-face f-5"><span class="pip"></span><span></span><span class="pip"></span><span></span><span class="pip"></span><span></span><span class="pip"></span><span></span><span class="pip"></span></div>
+              <div class="dice-face f-6"><span class="pip"></span><span></span><span class="pip"></span><span class="pip"></span><span></span><span class="pip"></span><span class="pip"></span><span></span><span class="pip"></span></div>
+            </div>
+          </div>
+          <span class="dice-text">
+            <span class="dice-title">TUNG XÚC XẮC</span>
+            <span class="dice-sub" id="diceTurnHint">Không trùng lặp trong 1 lượt!</span>
+          </span>
+        </button>
+
+        <div class="sub-nav-row">
+          <button type="button" class="nav-btn" id="btnPrev">◀ Trước</button>
+          <span class="counter-pill" id="counterText">Lượt này: 0 / 0</span>
+          <button type="button" class="nav-btn" id="btnNext">Sau ▶</button>
+        </div>
+      </section>
+    </main>
+  </section>
+
+  <section class="view-panel" id="quizView">
+    <main class="quiz-main">
+      <div class="quiz-status-strip">
+        <button type="button" class="quiz-summary-btn" id="btnQuizSummaryStrip" title="Bấm để chọn lại chủ đề / nhóm">
+          <span id="quizTopicsSummary">📝 Bấm Chọn đề để chọn nội dung đố</span>
+        </button>
+        <button type="button" class="mistake-toggle-btn" id="btnMistakeMode" style="display:none;">🔁 Ôn hay nhầm</button>
+      </div>
+
+      <section class="prompt-bar">
+        <button type="button" class="prompt-card" id="btnPrompt" aria-label="Nghe lại câu hỏi">
+          <span class="speaker-bubble" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" fill-opacity="0.22"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          </span>
+          <span class="prompt-texts">
+            <span class="prompt-question" id="promptQuestion">Đố bé đâu là <span class="prompt-target">...</span>?</span>
+            <span class="prompt-sub" id="promptSub">Bấm vào đây để nghe lại câu hỏi</span>
+          </span>
+        </button>
+
+        <div class="prompt-side">
+          <div class="star-badge" id="starBadge" title="Tổng sao tích lũy">⭐ <span id="scoreVal">0</span></div>
+          <button type="button" class="clue-btn" id="btnClue" title="Nghe tiếng gợi ý">🎵 Gợi ý</button>
+        </div>
+      </section>
+
+      <section class="board-wrap">
+        <div class="choices-grid" id="choicesGrid" data-count="3"></div>
+      </section>
+    </main>
+  </section>
+</div>
+
+<!-- MODAL CHỌN ĐỀ ĐỐ BÉ -->
+<div class="modal-backdrop" id="quizSetupModal" role="dialog" aria-modal="true">
+  <div class="sheet-box quiz-setup-sheet">
+    <div class="sheet-head compact-head">
+      <span class="sheet-title">🎯 Chọn Đề Đố Bé</span>
+      <button type="button" class="close-btn" id="btnCloseQuizSetup">✕</button>
+    </div>
+
+    <div class="quiz-setup-controls compact-controls">
+      <div class="qs-compact-row1">
+        <div class="qs-seg" id="qsLangSeg">
+          <button type="button" class="qs-seg-btn active" data-val="vi"><svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#DA251D"/><polygon points="15,4 16.6,8.8 21.6,8.8 17.5,11.8 19.1,16.6 15,13.6 10.9,16.6 12.5,11.8 8.4,8.8 13.4,8.8" fill="#FFFF00"/></svg> Việt</button>
+          <button type="button" class="qs-seg-btn" data-val="en"><svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#012169"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#FFF" stroke-width="4.2"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#C8102E" stroke-width="2"/><path d="M15,0 V20 M0,10 H30" stroke="#FFF" stroke-width="6"/><path d="M15,0 V20 M0,10 H30" stroke="#C8102E" stroke-width="3.6"/></svg> Anh</button>
+        </div>
+        <div class="qs-seg" id="qsChoicesSeg">
+          <button type="button" class="qs-seg-btn" data-val="2">2 thẻ</button>
+          <button type="button" class="qs-seg-btn active" data-val="3">3 thẻ</button>
+          <button type="button" class="qs-seg-btn" data-val="4">4 thẻ</button>
+        </div>
+      </div>
+
+      <input type="text" id="qsSearchInput" class="qs-search-input compact-input" placeholder="🔍 Tìm chủ đề hoặc nhóm con...">
+
+      <div class="qs-quick-bar compact-quick">
+        <button type="button" class="qs-quick-btn" id="btnQsSelectAll">☑️ Hết</button>
+        <button type="button" class="qs-quick-btn" id="btnQsClearAll">⬜ Bỏ</button>
+        <button type="button" class="qs-quick-btn qs-mistake-btn" id="btnQsMistakesOnly" style="display:none;">🔁 Ôn câu sai</button>
+      </div>
+    </div>
+
+    <div class="qs-tree-body" id="qsTreeBody"></div>
+
+    <div class="qs-footer compact-footer">
+      <button type="button" class="qs-start-btn" id="btnStartQuizFromSetup">▶ BẮT ĐẦU ĐỐ BÉ</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL KHO CHỦ ĐỀ -->
+<div class="modal-backdrop" id="topicPickerModal" role="dialog" aria-modal="true">
+  <div class="sheet-box topic-picker-sheet">
+    <div class="sheet-head compact-head">
+      <span class="sheet-title" id="topicPickerTitle">📚 Kho Chủ Đề Học Tập</span>
+      <button type="button" class="close-btn" id="btnCloseTopicPicker">✕</button>
+    </div>
+    <div class="tp-search-bar">
+      <input type="text" id="tpSearchInput" class="qs-search-input compact-input" placeholder="🔍 Tìm chủ đề theo tên Tiếng Việt hoặc Tiếng Anh...">
+    </div>
+    <div class="tp-grid" id="tpGrid"></div>
+  </div>
+</div>
+
+<!-- MODAL CHỌN NHÓM -->
+<div class="modal-backdrop" id="groupPickerModal" role="dialog" aria-modal="true">
+  <div class="sheet-box topic-picker-sheet">
+    <div class="sheet-head compact-head">
+      <span class="sheet-title" id="groupPickerTitle">🏷️ Chọn Nhóm Học</span>
+      <button type="button" class="close-btn" id="btnCloseGroupPicker">✕</button>
+    </div>
+    <div class="tp-search-bar" id="gpSearchWrap" style="display:none;">
+      <input type="text" id="gpSearchInput" class="qs-search-input compact-input" placeholder="🔍 Tìm nhóm...">
+    </div>
+    <div class="gp-grid" id="gpGrid"></div>
+  </div>
+</div>
+
+<!-- MODAL DANH SÁCH -->
+<div class="modal-backdrop" id="catalogModal" role="dialog" aria-modal="true">
+  <div class="sheet-box">
+    <div class="sheet-head">
+      <span class="sheet-title" id="catalogTitle">Danh sách</span>
+      <button type="button" class="close-btn" id="btnCloseCatalog">✕</button>
+    </div>
+    <div class="catalog-tabs" id="catalogTabs"></div>
+    <div class="catalog-grid" id="catalogGrid"></div>
+  </div>
+</div>
+
+<!-- MODAL CÀI ĐẶT & TIẾN ĐỘ -->
+<div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true">
+  <div class="sheet-box narrow">
+    <div class="sheet-head">
+      <span class="sheet-title">⚙️ Cài đặt &amp; Thành tích của bé</span>
+      <button type="button" class="close-btn" id="btnCloseSettings">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="settings-section">
+        <h4>👤 Tài khoản đang dùng</h4>
+        <div style="font-size:13px; color:#334155;" id="setUserInfo">...</div>
+        <div style="font-size:12.5px; font-weight:700;" id="setUserExpiry">...</div>
+      </div>
+
+      <div class="settings-section">
+        <h4>📱 Giao diện thiết bị (lưu theo tài khoản)</h4>
+        <div class="seg-row" id="setDeviceRow">
+          <button type="button" class="seg-opt" data-val="phone">📱 Điện thoại</button>
+          <button type="button" class="seg-opt" data-val="ipad">📲 iPad / PC</button>
+          <button type="button" class="seg-opt" data-val="tv">📺 Tivi (Chiếu)</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h4>⏰ Kiểm soát thời gian chơi &amp; Giờ đi ngủ (Phụ huynh)</h4>
+        <div style="font-size:12.5px; font-weight:700; color:#334155;" id="setTimeLimitSummary">...</div>
+        <button type="button" class="adm-btn adm-btn-warning" style="align-self:flex-start;" id="btnOpenParentTimeModal">🔐 Cài đặt giới hạn giờ (Nhập mật khẩu)</button>
+      </div>
+
+      <div class="settings-section">
+        <h4>🗣️ Ngôn ngữ mặc định khi Học</h4>
+        <div class="seg-row" id="setLearnLangRow">
+          <button type="button" class="seg-opt" data-val="vi"><svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#DA251D"/><polygon points="15,4 16.6,8.8 21.6,8.8 17.5,11.8 19.1,16.6 15,13.6 10.9,16.6 12.5,11.8 8.4,8.8 13.4,8.8" fill="#FFFF00"/></svg> Tiếng Việt</button>
+          <button type="button" class="seg-opt" data-val="en"><svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#012169"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#FFF" stroke-width="4.2"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#C8102E" stroke-width="2"/><path d="M15,0 V20 M0,10 H30" stroke="#FFF" stroke-width="6"/><path d="M15,0 V20 M0,10 H30" stroke="#C8102E" stroke-width="3.6"/></svg> Tiếng Anh</button>
+          <button type="button" class="seg-opt" data-val="both"><svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#DA251D"/><polygon points="15,4 16.6,8.8 21.6,8.8 17.5,11.8 19.1,16.6 15,13.6 10.9,16.6 12.5,11.8 8.4,8.8 13.4,8.8" fill="#FFFF00"/></svg>+<svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#012169"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#FFF" stroke-width="4.2"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#C8102E" stroke-width="2"/><path d="M15,0 V20 M0,10 H30" stroke="#FFF" stroke-width="6"/><path d="M15,0 V20 M0,10 H30" stroke="#C8102E" stroke-width="3.6"/></svg> Song ngữ</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h4>🔒 Chế độ chuyển thẻ khi Học</h4>
+        <div class="seg-row" id="setWaitSpeechRow">
+          <button type="button" class="seg-opt active" data-val="1">☑️ Nghe hết mới chuyển</button>
+          <button type="button" class="seg-opt" data-val="0">🔓 Chuyển liên tục</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h4>🎯 Ngôn ngữ &amp; Độ khó khi Đố bé</h4>
+        <div class="seg-row" id="setQuizLangRow">
+          <button type="button" class="seg-opt" data-val="vi"><svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#DA251D"/><polygon points="15,4 16.6,8.8 21.6,8.8 17.5,11.8 19.1,16.6 15,13.6 10.9,16.6 12.5,11.8 8.4,8.8 13.4,8.8" fill="#FFFF00"/></svg> Hỏi Tiếng Việt</button>
+          <button type="button" class="seg-opt" data-val="en"><svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#012169"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#FFF" stroke-width="4.2"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#C8102E" stroke-width="2"/><path d="M15,0 V20 M0,10 H30" stroke="#FFF" stroke-width="6"/><path d="M15,0 V20 M0,10 H30" stroke="#C8102E" stroke-width="3.6"/></svg> Hỏi Tiếng Anh</button>
+        </div>
+        <div class="seg-row" id="setQuizChoicesRow">
+          <button type="button" class="seg-opt" data-val="2">2 thẻ (Dễ)</button>
+          <button type="button" class="seg-opt" data-val="3">3 thẻ (Vừa)</button>
+          <button type="button" class="seg-opt" data-val="4">4 thẻ (Khó)</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h4>⭐ Thành tích, Huy hiệu &amp; Hình bé hay nhầm</h4>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <span style="font-size:13px; font-weight:700; color:#0F172A;" id="setProgressStats">⭐ 0 sao | Đúng: 0 | Sai: 0</span>
+          <button type="button" class="adm-btn adm-btn-outline adm-btn-sm" id="btnSetViewBadges">🏅 Xem Huy hiệu</button>
+        </div>
+        <div class="mistake-list" id="setMistakeList"></div>
+      </div>
+
+      <div style="display:flex; gap:8px; justify-content:space-between; flex-wrap:wrap;">
+        <button type="button" class="adm-btn adm-btn-danger" id="btnLogout">🚪 Đăng xuất</button>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="adm-btn adm-btn-outline" id="btnReloadCloud">🔄 Cập nhật dữ liệu</button>
+          <button type="button" class="adm-btn adm-btn-primary" id="btnSaveSettings">💾 Lưu cài đặt</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <!-- ==================== 1. SẢNH TIVI RIÊNG (CHỈ CHẾ ĐỘ CHIẾU, TỐI ƯU REMOTE) ==================== -->
+<section class="tv-launcher-screen" id="tvLauncherScreen" style="display:none;">
+  <header class="tv-top-bar">
+    <div class="tv-brand">
+      <span class="tv-brand-icon">📺</span>
+      <div>
+        <div class="tv-brand-title" id="tvBrandTitle">Sảnh Trình Chiếu Tivi</div>
+        <div class="tv-brand-sub" id="tvBrandSub">Dùng phím mũi tên ↑ ↓ ← → và nút OK trên Remote để chọn chủ đề</div>
+      </div>
+    </div>
+    <div class="tv-top-actions">
+      <span class="tv-time-badge" id="tvTimeBadge" style="display:none;">⏱️ Còn 30 phút</span>
+      <button type="button" class="tv-big-btn tv-focusable" id="btnTvOpenSettings">⚙️ Cài đặt chiếu</button>
+      <button type="button" class="tv-big-btn tv-focusable" id="btnTvOpenBadges">🏅 Huy hiệu</button>
+      <button type="button" class="tv-big-btn tv-focusable" id="btnTvFullscreen">⛶ Toàn màn</button>
+      <button type="button" class="tv-big-btn tv-focusable tv-btn-admin" id="btnTvOpenAdmin" style="display:none;">🛠️ Admin</button>
+      <button type="button" class="tv-big-btn tv-focusable tv-btn-switch" id="btnTvSwitchDevice">📱 Đổi máy</button>
+    </div>
+  </header>
+
+  <div class="tv-grid-shell" id="tvTopicsView">
+    <div class="tv-section-heading">📚 Chọn Chủ Đề Để Chiếu Cho Bé Học</div>
+    <div class="tv-cards-grid" id="tvTopicsGrid"></div>
+  </div>
+
+  <div class="tv-grid-shell" id="tvGroupsView" style="display:none;">
+    <div class="tv-groups-topbar">
+      <button type="button" class="tv-big-btn tv-focusable" id="btnTvBackTopics">◀ Quay lại Chọn Chủ Đề</button>
+      <div class="tv-section-heading" id="tvGroupsHeading" style="margin:0;">...</div>
+    </div>
+    <div class="tv-cards-grid" id="tvGroupsGrid"></div>
+  </div>
+</section>
+
+<!-- ==================== 2. MODAL CÀI ĐẶT CHIẾU CỠ LỚN CHO TIVI ==================== -->
+<div class="modal-backdrop" id="tvSettingsModal" role="dialog" aria-modal="true" style="z-index:960;">
+  <div class="sheet-box tv-settings-sheet">
+    <div class="sheet-head">
+      <span class="sheet-title">⚙️ Cài Đặt Trình Chiếu Tivi</span>
+      <button type="button" class="close-btn tv-focusable" id="btnCloseTvSettings">✕</button>
+    </div>
+    <div class="sheet-body tv-settings-body">
+      <div class="tv-set-block">
+        <div class="tv-set-label">🗣️ Ngôn ngữ đọc</div>
+        <div class="tv-set-row" id="tvsLangRow">
+          <button type="button" class="tv-opt-btn tv-focusable" data-val="vi"><svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#DA251D"/><polygon points="15,4 16.6,8.8 21.6,8.8 17.5,11.8 19.1,16.6 15,13.6 10.9,16.6 12.5,11.8 8.4,8.8 13.4,8.8" fill="#FFFF00"/></svg> Tiếng Việt</button>
+          <button type="button" class="tv-opt-btn tv-focusable" data-val="en"><svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#012169"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#FFF" stroke-width="4.2"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#C8102E" stroke-width="2"/><path d="M15,0 V20 M0,10 H30" stroke="#FFF" stroke-width="6"/><path d="M15,0 V20 M0,10 H30" stroke="#C8102E" stroke-width="3.6"/></svg> Tiếng Anh</button>
+          <button type="button" class="tv-opt-btn tv-focusable active" data-val="both"><svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#DA251D"/><polygon points="15,4 16.6,8.8 21.6,8.8 17.5,11.8 19.1,16.6 15,13.6 10.9,16.6 12.5,11.8 8.4,8.8 13.4,8.8" fill="#FFFF00"/></svg>+<svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#012169"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#FFF" stroke-width="4.2"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#C8102E" stroke-width="2"/><path d="M15,0 V20 M0,10 H30" stroke="#FFF" stroke-width="6"/><path d="M15,0 V20 M0,10 H30" stroke="#C8102E" stroke-width="3.6"/></svg> Song ngữ</button>
+        </div>
+      </div>
+
+      <div class="tv-set-block">
+        <div class="tv-set-label">🔁 Số lần đọc mỗi thẻ (để bé nhắc theo)</div>
+        <div class="tv-set-row" id="tvsRepeatRow">
+          <button type="button" class="tv-opt-btn tv-focusable" data-val="1">Đọc 1 lần</button>
+          <button type="button" class="tv-opt-btn tv-focusable active" data-val="2">Đọc 2 lần (Khuyên dùng)</button>
+        </div>
+      </div>
+
+      <div class="tv-set-block">
+        <div class="tv-set-label">⏱️ Thời gian nghỉ trước khi chuyển thẻ</div>
+        <div class="tv-set-row" id="tvsDelayRow">
+          <button type="button" class="tv-opt-btn tv-focusable" data-val="1500">Nhanh (1.5s)</button>
+          <button type="button" class="tv-opt-btn tv-focusable active" data-val="3000">Vừa (3s)</button>
+          <button type="button" class="tv-opt-btn tv-focusable" data-val="5000">Chậm (5s)</button>
+        </div>
+      </div>
+
+      <div class="tv-set-block">
+        <div class="tv-set-label">🌙 Hẹn giờ tự dừng xem Tivi</div>
+        <div class="tv-set-row" id="tvsTimerRow">
+          <button type="button" class="tv-opt-btn tv-focusable" data-val="0">♾️ Không giới hạn</button>
+          <button type="button" class="tv-opt-btn tv-focusable" data-val="10">10 phút</button>
+          <button type="button" class="tv-opt-btn tv-focusable active" data-val="15">15 phút</button>
+          <button type="button" class="tv-opt-btn tv-focusable" data-val="30">30 phút</button>
+        </div>
+      </div>
+
+      <div class="tv-set-block">
+        <div class="tv-set-label">🎛️ Tùy chọn phát</div>
+        <div class="tv-set-row">
+          <button type="button" class="tv-opt-btn tv-focusable" id="btnTvsOrder">🔁 Lần lượt</button>
+          <button type="button" class="tv-opt-btn tv-focusable active" id="btnTvsSfx">🔊 Kèm tiếng kêu</button>
+          <button type="button" class="tv-opt-btn tv-focusable active" id="btnTvsLoop">♾️ Tự lặp lại</button>
+        </div>
+      </div>
+
+      <div class="tv-set-footer">
+        <button type="button" class="tv-opt-btn tv-focusable" id="btnTvsParentTime">🔐 Giới hạn giờ/ngày</button>
+        <button type="button" class="tv-opt-btn tv-focusable" id="btnTvsLogout">🚪 Đăng xuất</button>
+        <button type="button" class="tv-opt-btn tv-focusable tv-opt-primary" id="btnTvsDone">✅ Xong</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 3. MODAL CẤU HÌNH TRÌNH CHIẾU (ĐIỆN THOẠI / IPAD) ==================== -->
+<div class="modal-backdrop" id="slideSetupModal" role="dialog" aria-modal="true" style="z-index:950;">
+  <div class="sheet-box quiz-setup-sheet">
+    <div class="sheet-head compact-head">
+      <span class="sheet-title">📺 Trình Chiếu Học Tự Động (Slide / TV)</span>
+      <button type="button" class="close-btn" id="btnCloseSlideSetup">✕</button>
+    </div>
+
+    <div class="quiz-setup-controls compact-controls">
+      <div class="qs-compact-row1">
+        <div class="qs-seg" id="ssLangSeg">
+          <button type="button" class="qs-seg-btn" data-val="vi"><svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#DA251D"/><polygon points="15,4 16.6,8.8 21.6,8.8 17.5,11.8 19.1,16.6 15,13.6 10.9,16.6 12.5,11.8 8.4,8.8 13.4,8.8" fill="#FFFF00"/></svg></button>
+          <button type="button" class="qs-seg-btn" data-val="en"><svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#012169"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#FFF" stroke-width="4.2"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#C8102E" stroke-width="2"/><path d="M15,0 V20 M0,10 H30" stroke="#FFF" stroke-width="6"/><path d="M15,0 V20 M0,10 H30" stroke="#C8102E" stroke-width="3.6"/></svg></button>
+          <button type="button" class="qs-seg-btn active" data-val="both"><svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#DA251D"/><polygon points="15,4 16.6,8.8 21.6,8.8 17.5,11.8 19.1,16.6 15,13.6 10.9,16.6 12.5,11.8 8.4,8.8 13.4,8.8" fill="#FFFF00"/></svg>+<svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#012169"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#FFF" stroke-width="4.2"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#C8102E" stroke-width="2"/><path d="M15,0 V20 M0,10 H30" stroke="#FFF" stroke-width="6"/><path d="M15,0 V20 M0,10 H30" stroke="#C8102E" stroke-width="3.6"/></svg></button>
+        </div>
+        <div class="qs-seg" id="ssRepeatSeg">
+          <button type="button" class="qs-seg-btn" data-val="1">Đọc 1 lần</button>
+          <button type="button" class="qs-seg-btn active" data-val="2">Đọc 2 lần</button>
+        </div>
+      </div>
+
+      <div class="qs-compact-row1">
+        <div class="qs-seg" id="ssDelaySeg">
+          <button type="button" class="qs-seg-btn" data-val="1500">1.5s</button>
+          <button type="button" class="qs-seg-btn active" data-val="3000">3s</button>
+          <button type="button" class="qs-seg-btn" data-val="5000">5s</button>
+        </div>
+        <div class="qs-seg" id="ssTimerSeg">
+          <button type="button" class="qs-seg-btn" data-val="0">∞</button>
+          <button type="button" class="qs-seg-btn" data-val="10">10p</button>
+          <button type="button" class="qs-seg-btn active" data-val="15">15p</button>
+          <button type="button" class="qs-seg-btn" data-val="30">30p</button>
+        </div>
+      </div>
+
+      <div class="qs-quick-bar compact-quick">
+        <button type="button" class="qs-quick-btn toggle-pill" id="btnSsOrder">🔁 Lần lượt</button>
+        <button type="button" class="qs-quick-btn toggle-pill on" id="btnSsSfx">🔊 Kèm tiếng kêu</button>
+        <button type="button" class="qs-quick-btn toggle-pill on" id="btnSsLoop">♾️ Tự lặp lại</button>
+      </div>
+
+      <div class="qs-search-with-actions">
+        <input type="text" id="ssSearchInput" class="qs-search-input compact-input" placeholder="🔍 Tìm chủ đề / nhóm để chiếu...">
+        <button type="button" class="qs-quick-btn" id="btnSsSelectAll">☑️</button>
+        <button type="button" class="qs-quick-btn" id="btnSsClearAll">⬜</button>
+      </div>
+    </div>
+
+    <div class="qs-tree-body" id="ssTreeBody"></div>
+
+    <div class="qs-footer compact-footer">
+      <button type="button" class="qs-start-btn slide-start-btn" id="btnStartSlide">▶ BẮT ĐẦU CHIẾU</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 4. MÀN HÌNH TRÌNH CHIẾU ĐIỆN ẢNH 16:9 (NỀN KÍN SẠCH ĐẸP) ==================== -->
+<div class="slide-stage-overlay" id="slideStageOverlay" role="dialog" aria-modal="true">
+  <div class="slide-hud slide-hud-top" id="slideHudTop">
+    <div class="slide-hud-left">
+      <span class="slide-counter-pill" id="slideCounterPill">1 / 15</span>
+      <span class="slide-timer-pill" id="slideTimerPill" style="display:none;">⏱️ 15:00</span>
+    </div>
+    <div class="slide-hud-right">
+      <button type="button" class="slide-hud-btn slide-btn-lock" id="btnSlideLock" title="Khóa màn hình chống bé bấm nhầm"><svg class="slide-lock-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span class="hide-xs">Khóa</span></button>
+      <button type="button" class="slide-hud-btn" id="btnSlideChangeList" title="Đổi danh sách / Cài đặt chiếu">⚙️ <span class="hide-xs">Cài đặt</span></button>
+      <button type="button" class="slide-hud-btn" id="btnSlideFullscreen" title="Toàn màn hình">⛶</button>
+      <button type="button" class="slide-hud-btn slide-btn-exit" id="btnSlideExit" title="Thoát trình chiếu">✕ <span class="hide-xs">Thoát</span></button>
+    </div>
+  </div>
+
+  <div class="slide-cinema-stage" id="slideCinemaStage">
+    <div class="slide-topic-pill" id="slideTopicPill">🦁 Con vật rừng xanh · Thú rừng</div>
+    <div class="slide-card-frame" id="slideCardFrame">
+      <div class="slide-visual" id="slideVisual"></div>
+    </div>
+    <div class="slide-caption-box">
+      <div class="slide-title-vn" id="slideTitleVN">...</div>
+      <div class="slide-title-en" id="slideTitleEN" style="display:none;"></div>
+      <div class="slide-state-line" id="slideStateLine">🔊 Đang phát...</div>
+    </div>
+  </div>
+
+  <div class="slide-hud slide-hud-bottom" id="slideHudBottom">
+    <button type="button" class="slide-ctrl-btn" id="btnSlidePrev" title="Thẻ trước (←)">⏮️</button>
+    <button type="button" class="slide-ctrl-btn" id="btnSlideReplay" title="Đọc lại thẻ này (↑)">🔊</button>
+    <button type="button" class="slide-ctrl-btn primary" id="btnSlidePlayPause" title="Tạm dừng / Tiếp tục (OK / Space)">⏸️</button>
+    <button type="button" class="slide-ctrl-btn" id="btnSlideNext" title="Thẻ tiếp theo (→)">⏭️</button>
+  </div>
+
+  <div class="slide-progress-track">
+    <div class="slide-progress-fill" id="slideProgressFill" style="width:0%"></div>
+  </div>
+
+  <!-- Lớp khiên khóa màn hình chống bé bấm nhầm (góc trên phải chỉ có đúng 1 biểu tượng ổ khóa nhỏ) -->
+  <div class="slide-lock-shield" id="slideLockShield" aria-label="Màn hình đang khóa">
+    <div class="slide-unlock-anchor" id="slideUnlockAnchor">
+      <span class="slide-unlock-hint" id="slideUnlockHint">Giữ 1,5s để mở</span>
+      <button type="button" class="slide-unlock-btn" id="btnSlideUnlock" title="Nhấn giữ 1,5 giây để mở khóa màn hình" aria-label="Nhấn giữ 1,5 giây để mở khóa màn hình">
+        <svg class="slide-unlock-ring" viewBox="0 0 44 44" aria-hidden="true">
+          <circle class="ring-track" cx="22" cy="22" r="19"/>
+          <circle class="ring-fill" id="slideUnlockRingFill" cx="22" cy="22" r="19"/>
+        </svg>
+        <svg class="slide-unlock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="5" y="11" width="14" height="10" rx="2.5"/>
+          <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+          <circle cx="12" cy="16" r="1.2" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="slide-rest-overlay" id="slideRestOverlay">
+    <div class="slide-rest-card">
+      <div class="slide-rest-emoji">🌙✨</div>
+      <h2 class="slide-rest-title">Đã hết giờ xem rồi!</h2>
+      <p class="slide-rest-desc">Bé cho mắt nghỉ ngơi một chút nhé. Bố mẹ có thể bấm bên dưới để xem thêm hoặc thoát ra ngoài.</p>
+      <div class="slide-rest-actions">
+        <button type="button" class="qs-start-btn" id="btnSlideAdd10m">▶ Xem thêm 10 phút</button>
+        <button type="button" class="adm-btn adm-btn-outline" style="height:46px;font-size:15px;" id="btnSlideRestExit">◀ Quay về màn hình chính</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 5. MODAL MỞ KHÓA CHỦ ĐỀ VIP (ZALO + MÃ QR) ==================== -->
+<div class="modal-backdrop" id="vipLockModal" role="dialog" aria-modal="true" style="z-index:1050;">
+  <div class="sheet-box narrow vip-modal-box">
+    <div class="sheet-head compact-head" style="background:linear-gradient(90deg,#FEF3C7,#FDE68A);">
+      <span class="sheet-title" style="color:#92400E;">🔒 Mở Khóa Chủ Đề VIP</span>
+      <button type="button" class="close-btn" id="btnCloseVipModal">✕</button>
+    </div>
+    <div class="sheet-body" style="text-align:center; align-items:center;">
+      <div class="vip-hero-icon" id="vipModalIcon">🌍</div>
+      <h3 class="vip-hero-title" id="vipModalTitle">Quốc kỳ thế giới</h3>
+      <div class="vip-hero-meta" id="vipModalMeta">7 nhóm · 254 hình học liệu song ngữ</div>
+      <p class="vip-hero-desc" id="vipModalDesc">Chủ đề này thuộc gói mở rộng VIP. Bé có thể xem thử miễn phí 3 thẻ đầu hoặc liên hệ chủ sở hữu để mở khóa toàn bộ!</p>
+
+      <div class="vip-contact-card">
+        <div class="vip-contact-text" id="vipOwnerContactText">Vui lòng liên hệ chủ sở hữu để mở khóa!</div>
+        <a id="vipZaloBtn" href="#" target="_blank" rel="noopener noreferrer" class="zalo-contact-btn" style="display:none;">💬 Nhắn Zalo / Facebook mở khóa ngay</a>
+        <img id="vipQrImg" class="contact-qr-img" style="display:none;" referrerpolicy="no-referrer" alt="Mã QR liên hệ mở khóa">
+      </div>
+
+      <div style="display:flex; gap:8px; width:100%; justify-content:center; flex-wrap:wrap;">
+        <button type="button" class="adm-btn adm-btn-primary" style="flex:1; height:44px; font-size:14px;" id="btnVipTryDemo">👀 Xem thử 3 thẻ đầu</button>
+        <button type="button" class="adm-btn adm-btn-outline" style="height:44px; font-size:14px;" id="btnVipClose2">Đóng</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 6. MODAL BỘ SƯU TẬP HUY HIỆU & POPUP CHÚC MỪNG ==================== -->
+<div class="modal-backdrop" id="badgesModal" role="dialog" aria-modal="true" style="z-index:1020;">
+  <div class="sheet-box" style="max-width:740px;">
+    <div class="sheet-head compact-head" style="background:linear-gradient(90deg,#FEF9C3,#FDE68A);">
+      <span class="sheet-title" style="color:#92400E;">🏅 Bộ Sưu Tập Huy Hiệu Của Bé</span>
+      <button type="button" class="close-btn" id="btnCloseBadges">✕</button>
+    </div>
+    <div class="badges-summary-bar" id="badgesSummaryBar">⭐ Bé đang có 0 ngôi sao · Đã mở khóa 0 / 8 huy hiệu</div>
+    <div class="badges-grid" id="badgesGrid"></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="badgeUnlockPopup" role="dialog" aria-modal="true" style="z-index:1200;">
+  <div class="sheet-box narrow badge-celebrate-box">
+    <div class="badge-celebrate-banner">🎉 CHÚC MỪNG BÉ ĐẠT HUY HIỆU MỚI! 🎉</div>
+    <div class="badge-celebrate-visual" id="badgePopVisual"></div>
+    <h2 class="badge-celebrate-name" id="badgePopName">...</h2>
+    <div class="badge-celebrate-en" id="badgePopEn"></div>
+    <p class="badge-celebrate-desc" id="badgePopDesc">...</p>
+    <button type="button" class="qs-start-btn" style="margin-top:8px;" id="btnCloseBadgePopup">🌟 Tuyệt vời quá! Tiếp tục chơi</button>
+  </div>
+</div>
+
+<!-- ==================== 7. MÀN HÌNH KHÓA HẾT GIỜ / GIỜ ĐI NGỦ & CÀI ĐẶT PHỤ HUYNH ==================== -->
+<div class="time-lock-overlay" id="timeLockOverlay" role="dialog" aria-modal="true">
+  <div class="time-lock-card">
+    <div class="time-lock-moon" id="timeLockEmoji">🌙⭐</div>
+    <h2 class="time-lock-title" id="timeLockTitle">Hết giờ chơi hôm nay rồi!</h2>
+    <p class="time-lock-desc" id="timeLockDesc">Bé hãy cho mắt nghỉ ngơi và hẹn gặp lại vào ngày mai nhé!</p>
+    <div class="time-lock-stat" id="timeLockStat">Hôm nay bé đã học 30 / 30 phút</div>
+    <button type="button" class="qs-start-btn" style="background:linear-gradient(180deg,#3B82F6,#2563EB);box-shadow:0 4px 0 #1D4ED8;" id="btnUnlockExtraTime">🔓 Phụ huynh mở thêm 15 phút (Nhập mật khẩu)</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="parentTimeModal" role="dialog" aria-modal="true" style="z-index:1150;">
+  <div class="sheet-box narrow">
+    <div class="sheet-head compact-head">
+      <span class="sheet-title">🔐 Cài Đặt Giới Hạn Thời Gian Chơi</span>
+      <button type="button" class="close-btn" id="btnCloseParentTimeModal">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="settings-section">
+        <h4>⏱️ Thời gian chơi tối đa mỗi ngày (phút)</h4>
+        <div class="qs-quick-bar" id="ptLimitPresets">
+          <button type="button" class="qs-quick-btn" data-min="0">♾️ Không giới hạn</button>
+          <button type="button" class="qs-quick-btn" data-min="15">15 phút</button>
+          <button type="button" class="qs-quick-btn" data-min="30">30 phút</button>
+          <button type="button" class="qs-quick-btn" data-min="45">45 phút</button>
+          <button type="button" class="qs-quick-btn" data-min="60">60 phút</button>
+        </div>
+        <input type="number" id="ptDailyMinutes" class="adm-input" min="0" max="600" placeholder="Nhập số phút (0 = Không giới hạn)">
+      </div>
+
+      <div class="settings-section">
+        <h4>🌙 Khung giờ đi ngủ (Tự khóa khi đến giờ)</h4>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;cursor:pointer;">
+          <input type="checkbox" id="ptBedtimeEnabled" style="width:17px;height:17px;accent-color:#2563EB;">
+          <span>Bật khóa giờ đi ngủ</span>
+        </label>
+        <div class="adm-grid-2" id="ptBedtimeInputs">
+          <div><label class="adm-lbl">Từ giờ (VD: 21:00)</label><input type="time" id="ptBedStart" class="adm-input" value="21:00"></div>
+          <div><label class="adm-lbl">Đến sáng (VD: 06:00)</label><input type="time" id="ptBedEnd" class="adm-input" value="06:00"></div>
+        </div>
+      </div>
+
+      <div class="settings-section" style="background:#FEF3C7; border-color:#FCD34D;">
+        <h4 style="color:#92400E;">🔑 Xác nhận mật khẩu tài khoản</h4>
+        <input type="password" id="ptConfirmPassword" class="adm-input" placeholder="Nhập mật khẩu tài khoản để xác nhận lưu...">
+        <div class="auth-error" id="ptErrorBox" style="display:none;"></div>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="adm-btn adm-btn-outline" id="btnCancelParentTime">Hủy</button>
+        <button type="button" class="adm-btn adm-btn-primary" id="btnSaveParentTime">💾 Xác nhận &amp; Lưu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="parentPwdModal" role="dialog" aria-modal="true" style="z-index:1250;">
+  <div class="sheet-box narrow">
+    <div class="sheet-head compact-head">
+      <span class="sheet-title">🔑 Xác Nhận Phụ Huynh</span>
+      <button type="button" class="close-btn" id="btnCloseParentPwdModal">✕</button>
+    </div>
+    <div class="sheet-body">
+      <p style="font-size:13.5px; font-weight:600; color:#334155;">Nhập mật khẩu tài khoản để mở thêm <strong>15 phút chơi hôm nay</strong> cho bé:</p>
+      <input type="password" id="ppInputPassword" class="auth-input" placeholder="Nhập mật khẩu tài khoản...">
+      <div class="auth-error" id="ppErrorBox" style="display:none;"></div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="adm-btn adm-btn-outline" id="btnCancelParentPwd">Đóng</button>
+        <button type="button" class="adm-btn adm-btn-success" id="btnConfirmParentPwd">🔓 Mở thêm 15 phút</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+  <div class="admin-screen" id="adminScreen">
+  <header class="adm-header">
+    <div class="adm-brand">🛠️ Quản Trị Hệ Thống Học Liệu</div>
+    <div class="adm-tabs" id="admTabBar">
+      <button type="button" class="adm-tab-btn active" data-tab="users">👤 Tài khoản</button>
+      <button type="button" class="adm-tab-btn" data-tab="topics">🎨 Chủ đề &amp; Nhóm</button>
+      <button type="button" class="adm-tab-btn" data-tab="items">📦 Vật thể &amp; SVG</button>
+      <button type="button" class="adm-tab-btn" data-tab="badges">🏅 Huy hiệu</button>
+      <button type="button" class="adm-tab-btn" data-tab="config">⚙️ Cấu hình &amp; Mẫu</button>
+    </div>
+    <button type="button" class="adm-btn adm-btn-success" id="btnExitAdmin">◀ Về màn hình Bé học</button>
+  </header>
+
+  <main class="adm-body">
+    <!-- TAB 1: TÀI KHOẢN & KHÁCH HÀNG -->
+    <section class="adm-pane active" id="admPaneUsers">
+      <div class="adm-card">
+        <div class="adm-row">
+          <div>
+            <h3 style="font-size:15px;">Quản lý Tài khoản, Gói VIP &amp; Chăm sóc khách hàng</h3>
+            <p style="font-size:12px; color:#64748b;">Mỗi tài khoản user khóa cố định 1 trình duyệt. Lọc nhanh tài khoản sắp hết hạn để nhắc gia hạn.</p>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="adm-btn adm-btn-outline" id="btnAdmRefreshUsers">🔄 Tải lại</button>
+            <button type="button" class="adm-btn adm-btn-primary" id="btnAdmAddUser">+ Cấp tài khoản mới</button>
+          </div>
+        </div>
+
+        <div class="adm-row">
+          <div class="adm-filter-bar" id="admUserFilterBar">
+            <button type="button" class="adm-filter-pill active" data-flt="all">Tất cả</button>
+            <button type="button" class="adm-filter-pill" data-flt="expiring">⏳ Sắp hết hạn (≤7 ngày)</button>
+            <button type="button" class="adm-filter-pill" data-flt="expired">⛔ Đã hết hạn</button>
+            <button type="button" class="adm-filter-pill" data-flt="locked">🔒 Đang khóa</button>
+          </div>
+          <input type="text" class="adm-input" id="admUserSearch" style="width:240px; max-width:100%;" placeholder="🔍 Tìm tên, username, ghi chú...">
+        </div>
+
+        <div class="adm-table-wrap">
+          <table class="adm-table">
+            <thead>
+              <tr>
+                <th>Username</th>
+                <th>Họ tên &amp; Ghi chú</th>
+                <th>Quyền / TT</th>
+                <th>Hạn dùng</th>
+                <th>Mở khóa VIP</th>
+                <th>Giờ chơi</th>
+                <th>Thiết bị &amp; Khóa máy</th>
+                <th>⭐ Sao</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="admUsersTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CHỦ ĐỀ & NHÓM -->
+    <section class="adm-pane" id="admPaneTopics">
+      <div class="adm-grid-2">
+        <div class="adm-card">
+          <div class="adm-row">
+            <h3 style="font-size:15px;">1. Danh sách Chủ đề (FREE / VIP)</h3>
+            <button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="btnAdmAddTopic">+ Thêm Chủ đề</button>
+          </div>
+          <div id="admTopicsList" style="display:flex; flex-direction:column; gap:7px;"></div>
+        </div>
+
+        <div class="adm-card">
+          <div class="adm-row">
+            <h3 style="font-size:15px;" id="admGroupsHeading">2. Nhóm con</h3>
+            <button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="btnAdmAddGroup">+ Thêm Nhóm</button>
+          </div>
+          <div id="admGroupsList" style="display:flex; flex-direction:column; gap:7px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: KHO VẬT THỂ & SVG -->
+    <section class="adm-pane" id="admPaneItems">
+      <div class="adm-card">
+        <div class="adm-row">
+          <h3 style="font-size:15px;" id="admItemsTitle">Kho Vật thể (0)</h3>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="adm-btn adm-btn-primary" id="btnAdmAddItem">+ Thêm Vật thể</button>
+            <button type="button" class="adm-btn adm-btn-warning" id="btnAdmBulkImport">📥 Nhập Hàng Loạt (Excel / JSON)</button>
+          </div>
+        </div>
+
+        <div class="adm-row">
+          <input type="text" class="adm-input" id="admItemSearch" style="flex:1; min-width:180px;" placeholder="🔍 Tìm tên Việt, tên Anh, tag chống trùng...">
+          <select class="adm-select" id="admItemTopicFilter" style="width:200px;"></select>
+          <select class="adm-select" id="admItemGroupFilter" style="width:190px;"></select>
+        </div>
+
+        <div id="admItemsList" style="display:flex; flex-direction:column; gap:7px;"></div>
+
+        <div class="adm-row" style="border-top:1px solid #E2E8F0; padding-top:8px;">
+          <span id="admPageInfo" style="font-size:12px; font-weight:700; color:#475569;">...</span>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" class="adm-btn adm-btn-outline adm-btn-sm" id="btnAdmPrevPage">◀ Trước</button>
+            <span id="admPageNum" style="font-size:12px; font-weight:700;">1 / 1</span>
+            <button type="button" class="adm-btn adm-btn-outline adm-btn-sm" id="btnAdmNextPage">Sau ▶</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: HUY HIỆU / STICKER THƯỞNG (IMAGE_URL + SVG + EMOJI) -->
+    <section class="adm-pane" id="admPaneBadges">
+      <div class="adm-card">
+        <div class="adm-row">
+          <div>
+            <h3 style="font-size:15px;" id="admBadgesTitle">🏅 Kho Huy hiệu / Sticker thưởng (0)</h3>
+            <p style="font-size:12px; color:#64748b;">Hỗ trợ đầy đủ Link ảnh, mã SVG nội tuyến (lưu KHO_SVG) và Emoji. Bé đạt đủ mốc sao trong Đố bé sẽ tự mở khóa!</p>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="adm-btn adm-btn-outline" id="btnAdmSeedBadges">✨ Nạp 8 huy hiệu mẫu</button>
+            <button type="button" class="adm-btn adm-btn-primary" id="btnAdmAddBadge">+ Thêm Huy hiệu</button>
+          </div>
+        </div>
+        <div id="admBadgesList" style="display:flex; flex-direction:column; gap:7px;"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: CẤU HÌNH & DỮ LIỆU MẪU -->
+    <section class="adm-pane" id="admPaneConfig">
+      <div class="adm-grid-2">
+        <div class="adm-card">
+          <h3 style="font-size:15px;">⚙️ Cấu hình Hệ thống &amp; Liên hệ bán hàng</h3>
+          <div>
+            <label class="adm-lbl">Tên ứng dụng</label>
+            <input type="text" class="adm-input" id="admCfgTitle">
+          </div>
+          <div>
+            <label class="adm-lbl">Cụm từ nối khi đọc Song ngữ (Việt → Anh)</label>
+            <input type="text" class="adm-input" id="admCfgBridge" placeholder="hay còn gọi là">
+          </div>
+          <div>
+            <label class="adm-lbl">📞 Thông báo liên hệ chủ sở hữu (khi hết hạn / mở khóa VIP)</label>
+            <input type="text" class="adm-input" id="admCfgContact" placeholder="VD: Liên hệ Zalo 09xx.xxx.xxx để gia hạn hoặc mở khóa chủ đề VIP!">
+          </div>
+          <div>
+            <label class="adm-lbl">💬 Link Zalo / Facebook 1 chạm (tùy chọn)</label>
+            <input type="text" class="adm-input" id="admCfgZalo" placeholder="VD: https://zalo.me/0912345678">
+          </div>
+          <div>
+            <label class="adm-lbl">🖼️ Link ảnh Mã QR Zalo / Chuyển khoản (tùy chọn)</label>
+            <input type="text" class="adm-input" id="admCfgQr" placeholder="https://...">
+          </div>
+          <div>
+            <button type="button" class="adm-btn adm-btn-primary" id="btnAdmSaveConfig">💾 Lưu cấu hình &amp; Đồng bộ ngay</button>
+          </div>
+        </div>
+
+        <div class="adm-card">
+          <h3 style="font-size:15px;">✨ Khởi tạo Dữ liệu mẫu gốc (284 mục song ngữ)</h3>
+          <p style="font-size:12.5px; color:#475569; line-height:1.5;">
+            Bao gồm toàn bộ 4 chủ đề chuẩn:
+            <strong>Con vật rừng xanh (100)</strong>,
+            <strong>Phương tiện giao thông (75 + 32 SVG)</strong>,
+            <strong>Số đếm 1 – 100 (100)</strong> và
+            <strong>Màu sắc rực rỡ (9 + 9 SVG)</strong> — đầy đủ tên Tiếng Việt &amp; Tiếng Anh.
+          </p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="adm-btn adm-btn-success" id="btnAdmSeedMerge">➕ Nạp bổ sung mục còn thiếu</button>
+            <button type="button" class="adm-btn adm-btn-danger" id="btnAdmSeedReset">🔄 Xóa &amp; Nạp lại từ đầu (284 mục)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ==================== ADMIN MODALS ==================== -->
+<!-- Modal User -->
+<div class="modal-backdrop" id="admUserModal" style="z-index:1100;">
+  <div class="sheet-box" style="max-width:620px;">
+    <div class="sheet-head">
+      <span class="sheet-title" id="admUserModalTitle">Tài khoản</span>
+      <button type="button" class="close-btn" id="btnCloseAdmUserModal">✕</button>
+    </div>
+    <div class="sheet-body">
+      <input type="hidden" id="auId">
+      <div class="adm-grid-2">
+        <div><label class="adm-lbl">Tên đăng nhập (không dấu) *</label><input type="text" class="adm-input" id="auUsername" placeholder="vd: be_minh"></div>
+        <div><label class="adm-lbl">Họ tên hiển thị</label><input type="text" class="adm-input" id="auFullName" placeholder="VD: Bé Minh Anh"></div>
+      </div>
+      <div class="adm-grid-3">
+        <div><label class="adm-lbl">Mật khẩu <span id="auPassHint" style="font-weight:500;color:#64748b;"></span></label><input type="text" class="adm-input" id="auPassword" placeholder="Nhập mật khẩu..."></div>
+        <div>
+          <label class="adm-lbl">Quyền</label>
+          <select class="adm-select" id="auRole"><option value="user">Người dùng (Bé / PH)</option><option value="admin">Quản trị viên (Admin)</option></select>
+        </div>
+        <div>
+          <label class="adm-lbl">Trạng thái</label>
+          <select class="adm-select" id="auStatus"><option value="ACTIVE">Đang hoạt động</option><option value="LOCKED">Tạm khóa</option></select>
+        </div>
+      </div>
+
+      <div id="auUserOnlyBox" style="display:flex; flex-direction:column; gap:10px;">
+        <!-- Hạn dùng -->
+        <div id="auExpirySection" style="background:#F8FAFC; border:1.5px solid #E2E8F0; border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:7px;">
+          <label class="adm-lbl" style="margin:0;">📅 Thời hạn sử dụng <span style="font-weight:500;color:#64748b;">(Để trống = Vĩnh viễn)</span></label>
+          <div style="display:flex; gap:5px; flex-wrap:wrap;" id="auExpiryPresets">
+            <button type="button" class="adm-btn adm-btn-success adm-btn-sm" data-exp="forever">♾️ Vĩnh viễn</button>
+            <button type="button" class="adm-btn adm-btn-outline adm-btn-sm" data-exp="1m">+1 tháng</button>
+            <button type="button" class="adm-btn adm-btn-outline adm-btn-sm" data-exp="3m">+3 tháng</button>
+            <button type="button" class="adm-btn adm-btn-outline adm-btn-sm" data-exp="6m">+6 tháng</button>
+            <button type="button" class="adm-btn adm-btn-outline adm-btn-sm" data-exp="1y">+1 năm</button>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <input type="date" class="adm-input" id="auExpiresAt" style="flex:1;">
+            <span id="auExpiryPreview" style="font-size:12px; font-weight:800; color:#16A34A; white-space:nowrap;">♾️ Vĩnh viễn</span>
+          </div>
+        </div>
+
+        <!-- Mở khóa Chủ đề VIP -->
+        <div style="background:#FFFBEB; border:1.5px solid #FCD34D; border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:7px;">
+          <div class="adm-row">
+            <label class="adm-lbl" style="margin:0; color:#92400E;">🔓 Mở khóa Chủ đề VIP cho tài khoản này</label>
+            <label class="adm-vip-chk" style="background:#FEF3C7; border-color:#F59E0B;">
+              <input type="checkbox" id="auUnlockAll"><span>⭐ Mở TẤT CẢ (ALL)</span>
+            </label>
+          </div>
+          <div class="adm-vip-checklist" id="auVipTopicsBox"></div>
+        </div>
+
+        <!-- Giới hạn phút/ngày & Giờ đi ngủ mặc định -->
+        <div class="adm-grid-2">
+          <div>
+            <label class="adm-lbl">⏱️ Giới hạn phút/ngày (0 = Không giới hạn)</label>
+            <input type="number" class="adm-input" id="auDailyLimit" min="0" max="600" value="0">
+          </div>
+          <div>
+            <label class="adm-lbl">🌙 Giờ đi ngủ (VD: 21:00-06:00)</label>
+            <input type="text" class="adm-input" id="auBedtime" placeholder="21:00-06:00 (để trống = tắt)">
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <label class="adm-lbl">📝 Ghi chú khách hàng (SĐT, gói mua, ngày đóng tiền...)</label>
+        <input type="text" class="adm-input" id="auNote" placeholder="VD: Mẹ Lan 0912xxx - Gói 1 năm + Quốc kỳ - Đã CK">
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="adm-btn adm-btn-primary" id="btnAdmSaveUser">💾 Lưu tài khoản</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Topic -->
+<div class="modal-backdrop" id="admTopicModal" style="z-index:1100;">
+  <div class="sheet-box">
+    <div class="sheet-head">
+      <span class="sheet-title" id="admTopicModalTitle">Chủ đề</span>
+      <button type="button" class="close-btn" id="btnCloseAdmTopicModal">✕</button>
+    </div>
+    <div class="sheet-body">
+      <input type="hidden" id="atId">
+      <div class="adm-grid-3">
+        <div><label class="adm-lbl">Tên Tiếng Việt *</label><input type="text" class="adm-input" id="atNameVN" placeholder="VD: Quốc kỳ các nước"></div>
+        <div><label class="adm-lbl">Tên Tiếng Anh</label><input type="text" class="adm-input" id="atNameEN" placeholder="VD: World Flags"></div>
+        <div><label class="adm-lbl">Icon</label><input type="text" class="adm-input" id="atIcon" placeholder="🌍"></div>
+      </div>
+      <div class="adm-grid-3">
+        <div><label class="adm-lbl">Tên nút Danh sách</label><input type="text" class="adm-input" id="atCatalogName" placeholder="VD: Bản đồ cờ"></div>
+        <div><label class="adm-lbl">Thứ tự</label><input type="number" class="adm-input" id="atOrder" value="1"></div>
+        <div><label class="adm-lbl">Trạng thái</label><select class="adm-select" id="atStatus"><option value="ACTIVE">Hiển thị</option><option value="HIDDEN">Ẩn tạm</option></select></div>
+      </div>
+      <div class="adm-grid-2">
+        <div>
+          <label class="adm-lbl">🔐 Loại truy cập (Gói bán hàng)</label>
+          <select class="adm-select" id="atAccessType">
+            <option value="FREE">🟢 FREE — Miễn phí (Mọi tài khoản đều dùng)</option>
+            <option value="VIP">🔒 VIP — Khóa mở rộng (Cho thử 3 thẻ, cần Admin mở khóa)</option>
+          </select>
+        </div>
+        <div><label class="adm-lbl">Họa tiết nền</label>
+          <select class="adm-select" id="atBgPreset">
+            <option value="forest">🌿 Rừng xanh</option><option value="polka">⚪ Chấm bi</option>
+            <option value="waves">🌊 Sóng biển</option><option value="none">🎨 Trơn</option>
+          </select>
+        </div>
+      </div>
+      <div class="adm-grid-3">
+        <div><label class="adm-lbl">Màu chủ đạo</label><input type="color" class="adm-input" style="height:36px;padding:2px;" id="atPrimaryColor" value="#2563EB"></div>
+        <div><label class="adm-lbl">Màu nút Xúc xắc</label><input type="color" class="adm-input" style="height:36px;padding:2px;" id="atDiceColor" value="#EA580C"></div>
+        <div><label class="adm-lbl">Màu nền trên / dưới</label>
+          <div style="display:flex;gap:4px;">
+            <input type="color" class="adm-input" style="height:36px;padding:2px;" id="atBgTop" value="#FFFDF7">
+            <input type="color" class="adm-input" style="height:36px;padding:2px;" id="atBgBottom" value="#E0F2FE">
+          </div>
+        </div>
+      </div>
+      <div><label class="adm-lbl">Link ảnh nền (tùy chọn)</label><input type="text" class="adm-input" id="atBgImageUrl" placeholder="https://..."></div>
+      <div style="display:flex; justify-content:space-between;">
+        <button type="button" class="adm-btn adm-btn-danger" id="btnAdmDeleteTopic">🗑️ Xóa chủ đề</button>
+        <button type="button" class="adm-btn adm-btn-primary" id="btnAdmSaveTopic">💾 Lưu chủ đề</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Group -->
+<div class="modal-backdrop" id="admGroupModal" style="z-index:1100;">
+  <div class="sheet-box narrow">
+    <div class="sheet-head">
+      <span class="sheet-title" id="admGroupModalTitle">Nhóm</span>
+      <button type="button" class="close-btn" id="btnCloseAdmGroupModal">✕</button>
+    </div>
+    <div class="sheet-body">
+      <input type="hidden" id="agId">
+      <div><label class="adm-lbl">Thuộc Chủ đề *</label><select class="adm-select" id="agTopicId"></select></div>
+      <div class="adm-grid-3">
+        <div><label class="adm-lbl">Tên nhóm (VN) *</label><input type="text" class="adm-input" id="agNameVN" placeholder="VD: Dưới nước"></div>
+        <div><label class="adm-lbl">Tên nhóm (EN)</label><input type="text" class="adm-input" id="agNameEN" placeholder="VD: Underwater"></div>
+        <div><label class="adm-lbl">Icon</label><input type="text" class="adm-input" id="agIcon" placeholder="🐟"></div>
+      </div>
+      <div class="adm-grid-3">
+        <div><label class="adm-lbl">Bối cảnh đáy thẻ</label>
+          <select class="adm-select" id="agHabitat">
+            <option value="forest">🌿 Rừng cây</option><option value="farm">🌼 Nông trại</option>
+            <option value="water">🫧 Dưới nước</option><option value="sky">☁️ Bầu trời</option>
+            <option value="road">🛣️ Đường bộ</option><option value="military">🪖 Quân sự</option>
+            <option value="dino">🌴 Khủng long</option><option value="bug">🍀 Côn trùng</option>
+            <option value="none">⬜ Trống</option>
+          </select>
+        </div>
+        <div><label class="adm-lbl">Màu mặc định</label><select class="adm-select" id="agDefaultColor"></select></div>
+        <div><label class="adm-lbl">Thứ tự</label><input type="number" class="adm-input" id="agOrder" value="1"></div>
+      </div>
+      <div style="display:flex; justify-content:space-between;">
+        <button type="button" class="adm-btn adm-btn-danger" id="btnAdmDeleteGroup">🗑️ Xóa nhóm</button>
+        <button type="button" class="adm-btn adm-btn-primary" id="btnAdmSaveGroup">💾 Lưu nhóm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Item & SVG -->
+<div class="modal-backdrop" id="admItemModal" style="z-index:1100;">
+  <div class="sheet-box" style="max-width:820px;">
+    <div class="sheet-head">
+      <span class="sheet-title" id="admItemModalTitle">Vật thể</span>
+      <button type="button" class="close-btn" id="btnCloseAdmItemModal">✕</button>
+    </div>
+    <div class="sheet-body">
+      <input type="hidden" id="aiId">
+      <div class="adm-grid-2">
+        <div>
+          <div style="border:3px solid #93C5FD; border-radius:18px; height:170px; background:#F8FAFC; display:flex; align-items:center; justify-content:center; padding:10px; overflow:hidden;" id="aiPreviewBox"></div>
+          <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">
+            <button type="button" class="adm-btn adm-btn-outline adm-btn-sm" id="btnAiTestVN">🔊 Đọc VN</button>
+            <button type="button" class="adm-btn adm-btn-outline adm-btn-sm" id="btnAiTestEN">🔊 Đọc EN</button>
+            <button type="button" class="adm-btn adm-btn-primary adm-btn-sm" id="btnAiTestBoth">🔊 Đọc Song ngữ</button>
+            <button type="button" class="adm-btn adm-btn-warning adm-btn-sm" id="btnAiTestSfx">🎵 SFX</button>
+          </div>
+          <div id="aiSvgStat" style="font-size:11.5px; color:#475569; margin-top:6px; font-weight:700;"></div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <div class="adm-grid-2">
+            <div><label class="adm-lbl">Chủ đề *</label><select class="adm-select" id="aiTopicId"></select></div>
+            <div><label class="adm-lbl">Nhóm *</label><select class="adm-select" id="aiGroupId"></select></div>
+          </div>
+          <div class="adm-grid-2">
+            <div><label class="adm-lbl">Tên Tiếng Việt *</label><input type="text" class="adm-input" id="aiNameVN" placeholder="VD: Con cá rô"></div>
+            <div><label class="adm-lbl">Cách đọc VN (trống = theo Tên)</label><input type="text" class="adm-input" id="aiSpeakVN" placeholder="VD: Xe tắc xi"></div>
+          </div>
+          <div class="adm-grid-2">
+            <div><label class="adm-lbl">Tên Tiếng Anh</label><input type="text" class="adm-input" id="aiNameEN" placeholder="VD: Climbing perch"></div>
+            <div><label class="adm-lbl">Cách đọc EN (trống = theo Tên)</label><input type="text" class="adm-input" id="aiSpeakEN"></div>
+          </div>
+          <div class="adm-grid-3">
+            <div><label class="adm-lbl">Emoji</label><input type="text" class="adm-input" id="aiEmoji" placeholder="🐟"></div>
+            <div><label class="adm-lbl">Màu thẻ</label><select class="adm-select" id="aiColor"></select></div>
+            <div><label class="adm-lbl">Tag chống trùng</label><input type="text" class="adm-input" id="aiSimilarTag" placeholder="ca_nuoc_ngot"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="adm-grid-3">
+        <div><label class="adm-lbl">Link ảnh URL (tùy chọn)</label><input type="text" class="adm-input" id="aiImageUrl" placeholder="https://..."></div>
+        <div><label class="adm-lbl">Hiệu ứng tiếng kêu (SFX)</label><select class="adm-select" id="aiSfx"></select></div>
+        <div><label class="adm-lbl">Link âm thanh MP3 (tùy chọn)</label><input type="text" class="adm-input" id="aiAudioUrl" placeholder="https://..."></div>
+      </div>
+
+      <div>
+        <div class="adm-row" style="margin-bottom:4px;">
+          <label class="adm-lbl" style="margin:0;">Mã SVG nội tuyến (tự động chia 40.000 ký tự/ô sang KHO_SVG)</label>
+          <div style="display:flex; gap:5px;">
+            <input type="file" id="aiSvgFileInput" accept=".svg,.txt" style="display:none;">
+            <button type="button" class="adm-btn adm-btn-outline adm-btn-sm" id="btnAiLoadSvgFile">📂 Nạp file .svg/.txt</button>
+            <button type="button" class="adm-btn adm-btn-danger adm-btn-sm" id="btnAiClearSvg">Xóa SVG</button>
+          </div>
+        </div>
+        <textarea class="adm-textarea" id="aiSvgCode" rows="4" placeholder="Dán mã <svg ...>...</svg> vào đây..."></textarea>
+      </div>
+
+      <div style="display:flex; justify-content:space-between;">
+        <button type="button" class="adm-btn adm-btn-danger" id="btnAdmDeleteItem">🗑️ Xóa vật thể</button>
+        <button type="button" class="adm-btn adm-btn-primary" id="btnAdmSaveItem">💾 Lưu lên Google Sheets</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Badge (Image_URL + SVG + Emoji) -->
+<div class="modal-backdrop" id="admBadgeModal" style="z-index:1100;">
+  <div class="sheet-box" style="max-width:740px;">
+    <div class="sheet-head">
+      <span class="sheet-title" id="admBadgeModalTitle">🏅 Huy hiệu thưởng</span>
+      <button type="button" class="close-btn" id="btnCloseAdmBadgeModal">✕</button>
+    </div>
+    <div class="sheet-body">
+      <input type="hidden" id="abgId">
+      <div class="adm-grid-2">
+        <div>
+          <div style="border:3px solid #FACC15; border-radius:18px; height:150px; background:#FFFBEB; display:flex; align-items:center; justify-content:center; padding:10px; overflow:hidden;" id="abgPreviewBox"></div>
+          <div id="abgSvgStat" style="font-size:11.5px; color:#475569; margin-top:6px; font-weight:700;"></div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <div><label class="adm-lbl">Tên huy hiệu (VN) *</label><input type="text" class="adm-input" id="abgNameVN" placeholder="VD: Bác Tài Siêu Hạng"></div>
+          <div><label class="adm-lbl">Tên Tiếng Anh</label><input type="text" class="adm-input" id="abgNameEN" placeholder="VD: Super Driver"></div>
+          <div class="adm-grid-3">
+            <div><label class="adm-lbl">Mốc sao ⭐ *</label><input type="number" class="adm-input" id="abgStars" min="1" value="50"></div>
+            <div><label class="adm-lbl">Emoji</label><input type="text" class="adm-input" id="abgEmoji" placeholder="🏅"></div>
+            <div><label class="adm-lbl">Thứ tự</label><input type="number" class="adm-input" id="abgOrder" value="1"></div>
+          </div>
+          <div><label class="adm-lbl">Mô tả ngắn</label><input type="text" class="adm-input" id="abgDesc" placeholder="Bé đạt 50 ngôi sao xuất sắc!"></div>
+        </div>
+      </div>
+
+      <div><label class="adm-lbl">🔗 Link ảnh URL (ưu tiên hiển thị nhất nếu điền)</label><input type="text" class="adm-input" id="abgImageUrl" placeholder="https://..."></div>
+
+      <div>
+        <div class="adm-row" style="margin-bottom:4px;">
+          <label class="adm-lbl" style="margin:0;">📐 Mã SVG nội tuyến (tự lưu KHO_SVG, ưu tiên sau Link ảnh)</label>
+          <div style="display:flex; gap:5px;">
+            <input type="file" id="abgSvgFileInput" accept=".svg,.txt" style="display:none;">
+            <button type="button" class="adm-btn adm-btn-outline adm-btn-sm" id="btnAbgLoadSvg">📂 Nạp file .svg/.txt</button>
+            <button type="button" class="adm-btn adm-btn-danger adm-btn-sm" id="btnAbgClearSvg">Xóa SVG</button>
+          </div>
+        </div>
+        <textarea class="adm-textarea" id="abgSvgCode" rows="4" placeholder="Dán mã <svg ...>...</svg> vào đây..."></textarea>
+      </div>
+
+      <div style="display:flex; justify-content:space-between;">
+        <button type="button" class="adm-btn adm-btn-danger" id="btnAdmDeleteBadge">🗑️ Xóa huy hiệu</button>
+        <button type="button" class="adm-btn adm-btn-primary" id="btnAdmSaveBadge">💾 Lưu huy hiệu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Bulk Import -->
+<div class="modal-backdrop" id="admBulkModal" style="z-index:1100;">
+  <div class="sheet-box" style="max-width:780px;">
+    <div class="sheet-head">
+      <span class="sheet-title">📥 Nhập Hàng Loạt Vào Google Sheets</span>
+      <button type="button" class="close-btn" id="btnCloseAdmBulkModal">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="adm-grid-2">
+        <div><label class="adm-lbl">Nhập vào Chủ đề</label><select class="adm-select" id="abTopicId"></select></div>
+        <div><label class="adm-lbl">Nhóm mặc định (nếu cột Nhóm trống)</label><select class="adm-select" id="abGroupId"></select></div>
+      </div>
+      <div style="font-size:11.5px; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:9px; padding:8px; color:#1E3A8A;">
+        <strong>Mỗi dòng ngăn bằng dấu <code>|</code> hoặc Tab từ Excel:</strong><br>
+        <code>Tên VN | Tên Nhóm | Tên EN | Emoji | Link ảnh | Màu | SFX | Tag chống trùng</code>
+      </div>
+      <button type="button" class="adm-btn adm-btn-outline adm-btn-sm" style="align-self:flex-start;" id="btnAbSample">✨ Chèn mẫu Cá nước ngọt</button>
+      <textarea class="adm-textarea" id="abText" rows="8" placeholder="Con cá rô | Dưới nước | Climbing perch | 🐟 | | teal | splash | ca"></textarea>
+      <div style="display:flex; justify-content:flex-end;">
+        <button type="button" class="adm-btn adm-btn-primary" id="btnAbRun">➕ Nhập lên Google Sheets</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+  <script src="config.js?v=10"></script>
+  <script src="api-bridge.js?v=10"></script>
+  <script src="app.js?v=10"></script>
+  <script src="tv-features.js?v=10"></script>
+  <script src="admin.js?v=10"></script>
+</body>
+</html>

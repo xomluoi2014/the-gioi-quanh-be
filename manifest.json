@@ -1,0 +1,17 @@
+{
+  "name": "Thế Giới Quanh Bé — Học & Đố Vui",
+  "short_name": "Thế Giới Quanh Bé",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F1FCEE",
+  "theme_color": "#16A34A",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
