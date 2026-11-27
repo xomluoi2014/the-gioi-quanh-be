@@ -5,6 +5,7 @@ window.HLApp = (function() {
   var LS_DEVICE_KEY = 'hl_gas_device_token_v1';
   var LS_SESSION_KEY = 'hl_gas_session_v1';
   var LS_CREDS_KEY = 'hl_gas_saved_creds_v1';
+  var LS_MANUAL_LOGOUT_KEY = 'hl_gas_manual_logout_v1';
   var LS_WAIT_SPEECH_KEY = 'hl_gas_wait_speech_v1';
   var LS_PROGRESS_KEY = 'hl_gas_progress_v2';
   var LS_LANG_PREFS_KEY = 'hl_gas_lang_prefs_v1';
@@ -195,14 +196,24 @@ window.HLApp = (function() {
   }
 
   function idbGet(store, key) {
-    return openIdb().then(function(idb) {
-      return new Promise(function(resolve) {
-        var tx = idb.transaction(store, 'readonly');
-        var req = tx.objectStore(store).get(key);
-        req.onsuccess = function() { resolve(req.result); };
-        req.onerror = function() { resolve(null); };
-      });
-    }).catch(function() { return null; });
+    return new Promise(function(resolve) {
+      var settled = false;
+      var done = function(v) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(tId);
+        resolve(v);
+      };
+      var tId = setTimeout(function() { done(null); }, 1500);
+      openIdb().then(function(idb) {
+        try {
+          var tx = idb.transaction(store, 'readonly');
+          var req = tx.objectStore(store).get(key);
+          req.onsuccess = function() { done(req.result); };
+          req.onerror = function() { done(null); };
+        } catch (e) { done(null); }
+      }).catch(function() { done(null); });
+    });
   }
 
   function idbPut(store, key, val) {
@@ -400,21 +411,37 @@ window.HLApp = (function() {
     }
   }
 
-  function restoreRememberedCredentials() {
+  function setManualLogoutFlag(isManual) {
+    try {
+      if (isManual) localStorage.setItem(LS_MANUAL_LOGOUT_KEY, '1');
+      else localStorage.removeItem(LS_MANUAL_LOGOUT_KEY);
+    } catch (e) {}
+  }
+
+  function isManualLogoutSet() {
+    try { return localStorage.getItem(LS_MANUAL_LOGOUT_KEY) === '1'; } catch (e) { return false; }
+  }
+
+  function loadRememberedCredentialsAsync() {
     var c = null;
     try {
       var raw = localStorage.getItem(LS_CREDS_KEY) || getCookieVal(LS_CREDS_KEY);
       if (raw) c = JSON.parse(raw);
     } catch (e) {}
-    var apply = function(obj) {
+    if (c && c.u && c.p) return Promise.resolve(c);
+    return idbGet(IDB_STORE_KV, 'creds').then(function(idbC) {
+      return (idbC && idbC.u && idbC.p) ? idbC : null;
+    });
+  }
+
+  function restoreRememberedCredentials() {
+    loadRememberedCredentialsAsync().then(function(obj) {
       if (obj && obj.u) {
         $('loginUser').value = obj.u;
         $('loginPass').value = obj.p || '';
         $('loginRemember').checked = true;
       }
-    };
-    if (c) { apply(c); return; }
-    idbGet(IDB_STORE_KV, 'creds').then(function(idbC) { if (idbC) apply(idbC); });
+    });
   }
 
   // Lazy-load SVGs for a topic with IndexedDB cache keyed by DATA_VERSION
@@ -2931,6 +2958,7 @@ window.HLApp = (function() {
             }
             var myFp = getDeviceFingerprint();
             S.auth = { username: res.user.username, passHash: res.passHash, deviceToken: token, deviceFp: myFp };
+            setManualLogoutFlag(false);
             // Luôn lưu phiên vĩnh viễn để lần sau vào không bao giờ phải đăng nhập lại
             saveLocalSession(S.auth, true);
             saveRememberedCredentials(u, p, remember);
@@ -3326,6 +3354,7 @@ window.HLApp = (function() {
       stopUnifiedProgressSyncLoop();
       stopAllSpeech();
       clearQuizTimers();
+      setManualLogoutFlag(true);
       clearLocalSession();
       if (window.HLFeatures) window.HLFeatures.onLogoutCleanup();
       S.auth = null; S.user = null; S.quizStartedOnce = false; S.progressDirty = false;
@@ -3375,6 +3404,17 @@ window.HLApp = (function() {
       authNotice.innerHTML = '🔒 <strong>Bảo mật thiết bị:</strong> Mỗi tài khoản người dùng chỉ được gắn cố định trên <strong>1 thiết bị duy nhất</strong> (tự nhận diện ổn định trên iPhone Safari &amp; Chrome).';
     }
 
+    var showLoginFallback = function(errMsg, resObj) {
+      hideLoader();
+      restoreRememberedCredentials();
+      $('loginScreen').style.display = 'flex';
+      if (errMsg) {
+        $('loginError').textContent = errMsg;
+        $('loginError').style.display = 'block';
+        if (resObj) showLoginContactInfo(resObj);
+      }
+    };
+
     getOrCreateDeviceToken().then(function(token) {
       loadLocalSession().then(function(savedAuth) {
         if (savedAuth && savedAuth.username && savedAuth.passHash) {
@@ -3383,47 +3423,82 @@ window.HLApp = (function() {
           savedAuth.deviceFp = getDeviceFingerprint();
           savedAuth.deviceInfo = getDeviceSummaryString();
           try { localStorage.setItem(LS_DEVICE_KEY, effectiveTok); } catch (e) {}
-          var attemptAuto = function(retryLeft) {
-            showLoader(retryLeft < 1 ? 'Đang thử kết nối lại...' : 'Đang vào thẳng lớp học của bé...');
+
+          var maxAutoRetries = 3;
+          var attemptAuto = function(attemptIdx) {
+            showLoader(attemptIdx === 0 ? 'Đang vào thẳng lớp học của bé...' : ('Đang kết nối máy chủ (lần ' + (attemptIdx + 1) + ')...'));
             google.script.run
               .withSuccessHandler(function(res) {
                 if (res && res.ok) {
                   hideLoader();
+                  setManualLogoutFlag(false);
                   S.auth = savedAuth;
                   saveLocalSession(savedAuth, true);
                   hydrateFromServerData(res);
                 } else if (res && res.fatalAuth) {
-                  hideLoader();
                   clearLocalSession();
-                  restoreRememberedCredentials();
-                  $('loginScreen').style.display = 'flex';
-                  if (res.error) {
-                    $('loginError').textContent = res.error;
-                    $('loginError').style.display = 'block';
-                    showLoginContactInfo(res);
-                  }
-                } else if (retryLeft > 0) {
-                  setTimeout(function() { attemptAuto(retryLeft - 1); }, 1400);
+                  showLoginFallback(res.error || 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại!', res);
+                } else if (attemptIdx < maxAutoRetries - 1) {
+                  setTimeout(function() { attemptAuto(attemptIdx + 1); }, 1200 + attemptIdx * 1000);
                 } else {
-                  hideLoader();
-                  restoreRememberedCredentials();
-                  $('loginScreen').style.display = 'flex';
+                  // Lỗi tạm thời từ máy chủ: KHÔNG xóa phiên cũ để lần tải lại sau tự vào ngay!
+                  showLoginFallback((res && res.error) ? (res.error + ' — hãy tải lại trang hoặc bấm Đăng nhập.') : 'Máy chủ đang bận — vui lòng tải lại trang hoặc bấm Đăng nhập!');
                 }
               })
               .withFailureHandler(function() {
-                if (retryLeft > 0) {
-                  setTimeout(function() { attemptAuto(retryLeft - 1); }, 1400);
+                if (attemptIdx < maxAutoRetries - 1) {
+                  setTimeout(function() { attemptAuto(attemptIdx + 1); }, 1200 + attemptIdx * 1000);
                 } else {
-                  hideLoader();
-                  restoreRememberedCredentials();
-                  $('loginScreen').style.display = 'flex';
-                  $('loginError').textContent = 'Mạng đang chập chờn — vui lòng bấm Đăng nhập hoặc tải lại trang!';
-                  $('loginError').style.display = 'block';
+                  showLoginFallback('Mạng đang chập chờn — vui lòng bấm Đăng nhập hoặc tải lại trang!');
                 }
               })
               .apiAutoLogin(savedAuth);
           };
-          attemptAuto(1);
+          attemptAuto(0);
+          return;
+        }
+
+        // Dự phòng thông minh: nếu không có phiên nhưng người dùng đã tích "Nhớ mật khẩu & tự động đăng nhập"
+        // và KHÔNG bấm Đăng xuất thủ công -> tự động đăng nhập thẳng luôn!
+        if (!isManualLogoutSet()) {
+          loadRememberedCredentialsAsync().then(function(creds) {
+            if (creds && creds.u && creds.p) {
+              var attemptCredLogin = function(attemptIdx) {
+                showLoader(attemptIdx === 0 ? 'Đang tự động đăng nhập...' : ('Đang thử đăng nhập lại (lần ' + (attemptIdx + 1) + ')...'));
+                google.script.run
+                  .withSuccessHandler(function(res) {
+                    if (res && res.ok) {
+                      hideLoader();
+                      var myFp = getDeviceFingerprint();
+                      S.auth = { username: res.user.username, passHash: res.passHash, deviceToken: token, deviceFp: myFp };
+                      setManualLogoutFlag(false);
+                      saveLocalSession(S.auth, true);
+                      hydrateFromServerData(res);
+                    } else {
+                      showLoginFallback((res && res.error) || '', res);
+                    }
+                  })
+                  .withFailureHandler(function() {
+                    if (attemptIdx < 1) {
+                      setTimeout(function() { attemptCredLogin(attemptIdx + 1); }, 1400);
+                    } else {
+                      showLoginFallback('Mạng đang chập chờn — vui lòng bấm Đăng nhập hoặc tải lại trang!');
+                    }
+                  })
+                  .apiLogin({
+                    username: creds.u,
+                    password: creds.p,
+                    deviceToken: token,
+                    deviceFp: getDeviceFingerprint(),
+                    deviceInfo: getDeviceSummaryString()
+                  });
+              };
+              attemptCredLogin(0);
+            } else {
+              hideLoader();
+              $('loginScreen').style.display = 'flex';
+            }
+          });
         } else {
           hideLoader();
           $('loginScreen').style.display = 'flex';
@@ -3432,7 +3507,11 @@ window.HLApp = (function() {
     });
   }
 
-  document.addEventListener('DOMContentLoaded', init);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
 
   return {
     state: S,

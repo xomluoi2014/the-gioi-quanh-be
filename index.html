@@ -853,7 +853,7 @@
             <button type="button" class="adm-filter-pill" data-flt="expired">⛔ Đã hết hạn</button>
             <button type="button" class="adm-filter-pill" data-flt="locked">🔒 Đang khóa</button>
           </div>
-          <input type="text" class="adm-input" id="admUserSearch" style="width:240px; max-width:100%;" placeholder="🔍 Tìm tên, username, ghi chú...">
+          <input type="search" class="adm-input" id="admUserSearch" name="hl_filter_accounts_q" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" readonly style="width:240px; max-width:100%;" placeholder="🔍 Tìm tên, tài khoản, ghi chú...">
         </div>
 
         <div class="adm-table-wrap">
@@ -910,7 +910,7 @@
         </div>
 
         <div class="adm-row">
-          <input type="text" class="adm-input" id="admItemSearch" style="flex:1; min-width:180px;" placeholder="🔍 Tìm tên Việt, tên Anh, tag chống trùng...">
+          <input type="search" class="adm-input" id="admItemSearch" name="hl_filter_items_q" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" readonly style="flex:1; min-width:180px;" placeholder="🔍 Tìm tên Việt, tên Anh, tag chống trùng...">
           <select class="adm-select" id="admItemTopicFilter" style="width:200px;"></select>
           <select class="adm-select" id="admItemGroupFilter" style="width:190px;"></select>
         </div>
@@ -1005,11 +1005,11 @@
     <div class="sheet-body">
       <input type="hidden" id="auId">
       <div class="adm-grid-2">
-        <div><label class="adm-lbl">Tên đăng nhập (không dấu) *</label><input type="text" class="adm-input" id="auUsername" placeholder="vd: be_minh"></div>
-        <div><label class="adm-lbl">Họ tên hiển thị</label><input type="text" class="adm-input" id="auFullName" placeholder="VD: Bé Minh Anh"></div>
+        <div><label class="adm-lbl">Tên đăng nhập (không dấu) *</label><input type="text" class="adm-input" id="auUsername" name="hl_new_acc_id" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" readonly placeholder="vd: be_minh"></div>
+        <div><label class="adm-lbl">Họ tên hiển thị</label><input type="text" class="adm-input" id="auFullName" name="hl_new_acc_name" autocomplete="off" placeholder="VD: Bé Minh Anh"></div>
       </div>
       <div class="adm-grid-3">
-        <div><label class="adm-lbl">Mật khẩu <span id="auPassHint" style="font-weight:500;color:#64748b;"></span></label><input type="text" class="adm-input" id="auPassword" placeholder="Nhập mật khẩu..."></div>
+        <div><label class="adm-lbl">Mật khẩu <span id="auPassHint" style="font-weight:500;color:#64748b;"></span></label><input type="text" class="adm-input" id="auPassword" name="hl_new_acc_secret" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" readonly placeholder="Nhập mật khẩu..."></div>
         <div>
           <label class="adm-lbl">Quyền</label>
           <select class="adm-select" id="auRole"><option value="user">Người dùng (Bé / PH)</option><option value="admin">Quản trị viên (Admin)</option></select>
@@ -1063,7 +1063,7 @@
 
       <div>
         <label class="adm-lbl">📝 Ghi chú khách hàng (SĐT, gói mua, ngày đóng tiền...)</label>
-        <input type="text" class="adm-input" id="auNote" placeholder="VD: Mẹ Lan 0912xxx - Gói 1 năm + Quốc kỳ - Đã CK">
+        <input type="text" class="adm-input" id="auNote" name="hl_new_acc_note" autocomplete="off" placeholder="VD: Mẹ Lan 0912xxx - Gói 1 năm + Quốc kỳ - Đã CK">
       </div>
 
       <div style="display:flex; justify-content:flex-end; gap:8px;">
@@ -1305,8 +1305,8 @@
 
   <script src="config.js?v=10"></script>
   <script src="api-bridge.js?v=10"></script>
-  <script src="app.js?v=10.1"></script>
+  <script src="app.js?v=10.2"></script>
   <script src="tv-features.js?v=10.1"></script>
-  <script src="admin.js?v=10"></script>
+  <script src="admin.js?v=10.2"></script>
 </body>
 </html>

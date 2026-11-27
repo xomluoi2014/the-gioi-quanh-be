@@ -61,8 +61,40 @@ window.HLAdmin = (function() {
     return Math.ceil((expD - today) / 86400000);
   }
 
+  function bindAntiAutofill(el, relockWhenEmpty) {
+    if (!el || el._antiAutofillBound) return;
+    el._antiAutofillBound = true;
+    var unlock = function() {
+      if (el.hasAttribute('readonly')) el.removeAttribute('readonly');
+    };
+    el.addEventListener('pointerdown', unlock);
+    el.addEventListener('focus', unlock);
+    if (relockWhenEmpty) {
+      el.addEventListener('blur', function() {
+        if (!String(el.value || '').trim()) el.setAttribute('readonly', 'readonly');
+      });
+    }
+  }
+
+  function resetAdminUserSearchUI() {
+    admState.userSearch = '';
+    admState.userFilter = 'all';
+    var inp = $('admUserSearch');
+    if (inp) {
+      inp.value = '';
+      inp.setAttribute('readonly', 'readonly');
+    }
+    var fltWrap = $('admUserFilterBar');
+    if (fltWrap) {
+      fltWrap.querySelectorAll('.adm-filter-pill').forEach(function(b) {
+        b.classList.toggle('active', b.dataset.flt === 'all');
+      });
+    }
+  }
+
   function open() {
     $('adminScreen').classList.add('open');
+    resetAdminUserSearchUI();
     var appS = window.HLApp.state;
     $('admCfgTitle').value = appS.config.APP_TITLE || '';
     $('admCfgBridge').value = appS.config.BILINGUAL_BRIDGE || 'hay còn gọi là';
@@ -238,6 +270,10 @@ window.HLAdmin = (function() {
     $('auUsername').value = u ? u.username : '';
     $('auFullName').value = u ? u.fullName : '';
     $('auPassword').value = '';
+    if (!u) {
+      $('auUsername').setAttribute('readonly', 'readonly');
+      $('auPassword').setAttribute('readonly', 'readonly');
+    }
     $('auPassHint').textContent = u ? '(trống = giữ cũ)' : '(tối thiểu 4 ký tự)';
     $('auRole').value = u ? u.role : 'user';
     $('auStatus').value = u ? u.status : 'ACTIVE';
@@ -656,6 +692,11 @@ window.HLAdmin = (function() {
       $('admUserFilterBar').querySelectorAll('.adm-filter-pill').forEach(function(x) { x.classList.toggle('active', x === b); });
       renderUsersTable();
     });
+    bindAntiAutofill($('admUserSearch'), true);
+    bindAntiAutofill($('admItemSearch'), true);
+    bindAntiAutofill($('auUsername'), false);
+    bindAntiAutofill($('auPassword'), false);
+    if ($('admUserSearch')) { $('admUserSearch').value = ''; admState.userSearch = ''; }
     $('admUserSearch').oninput = function(e) { admState.userSearch = e.target.value; renderUsersTable(); };
     $('auRole').onchange = syncUserExpiryPreview;
     $('auExpiresAt').oninput = syncUserExpiryPreview;
