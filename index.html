@@ -15,7 +15,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="styles.css?v=10.1">
+  <link rel="stylesheet" href="styles.css?v=10.3">
 </head>
 <body class="device-phone">
   <div class="bg-stage" id="bgStage" data-preset="forest" aria-hidden="true">
@@ -337,6 +337,14 @@
         </div>
       </div>
 
+      <div class="qs-nowrong-row">
+        <label class="qs-nowrong-toggle" for="qsNoWrongCheck">
+          <input type="checkbox" id="qsNoWrongCheck">
+          <span class="qs-nowrong-switch" aria-hidden="true"></span>
+          <span class="qs-nowrong-text">🛡️ Không cho chọn nhầm <small>(bấm sai sẽ không phản hồi)</small></span>
+        </label>
+      </div>
+
       <input type="text" id="qsSearchInput" class="qs-search-input compact-input" placeholder="🔍 Tìm chủ đề hoặc nhóm con...">
 
       <div class="qs-quick-bar compact-quick">
@@ -437,6 +445,18 @@
         <div class="seg-row" id="setWaitSpeechRow">
           <button type="button" class="seg-opt active" data-val="1">☑️ Nghe hết mới chuyển</button>
           <button type="button" class="seg-opt" data-val="0">🔓 Chuyển liên tục</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <h4>👶 Gọi theo tên bé khi Đố vui</h4>
+        <div class="seg-row" id="setCallByNameRow">
+          <button type="button" class="seg-opt" data-val="1">✨ Gọi theo tên bé</button>
+          <button type="button" class="seg-opt" data-val="0">👶 Gọi chung là "bé"</button>
+        </div>
+        <div id="setChildNameWrap" class="child-name-box">
+          <input type="text" id="setChildCallName" name="hl_child_call_name" class="adm-input" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" placeholder="Tên gọi bé (để trống = dùng tên tài khoản)...">
+          <div id="setCallNamePreview" class="child-name-preview"></div>
         </div>
       </div>
 
@@ -1305,7 +1325,7 @@
 
   <script src="config.js?v=10"></script>
   <script src="api-bridge.js?v=10"></script>
-  <script src="app.js?v=10.2"></script>
+  <script src="app.js?v=10.3"></script>
   <script src="tv-features.js?v=10.1"></script>
   <script src="admin.js?v=10.2"></script>
 </body>

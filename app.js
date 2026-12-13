@@ -9,6 +9,8 @@ window.HLApp = (function() {
   var LS_WAIT_SPEECH_KEY = 'hl_gas_wait_speech_v1';
   var LS_PROGRESS_KEY = 'hl_gas_progress_v2';
   var LS_LANG_PREFS_KEY = 'hl_gas_lang_prefs_v1';
+  var LS_CHILD_PREFS_KEY = 'hl_gas_child_prefs_v1';
+  var LS_QUIZ_PREFS_KEY = 'hl_gas_quiz_prefs_v1';
   var FLAG_VN = '<svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#DA251D"/><polygon points="15,4 16.6,8.8 21.6,8.8 17.5,11.8 19.1,16.6 15,13.6 10.9,16.6 12.5,11.8 8.4,8.8 13.4,8.8" fill="#FFFF00"/></svg>';
   var FLAG_GB = '<svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#012169"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#FFF" stroke-width="4.2"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#C8102E" stroke-width="2"/><path d="M15,0 V20 M0,10 H30" stroke="#FFF" stroke-width="6"/><path d="M15,0 V20 M0,10 H30" stroke="#C8102E" stroke-width="3.6"/></svg>';
   var IDB_NAME = 'HocLieuGasCache_v1';
@@ -91,6 +93,13 @@ window.HLApp = (function() {
     quizSelectedGroupIds: new Set(),
     quizExpandedTopics: new Set(),
     quizMistakeOnly: false,
+    quizNoWrongMode: false,
+    callByName: false,
+    childCallName: '',
+    speechAttemptSeq: 0,
+    activeVoiceChannel: '',
+    activeAudioId: '',
+    audioGuardsBound: false,
     quizStartedOnce: false,
 
     // Slide / TV Cinema Mode state
@@ -585,17 +594,55 @@ window.HLApp = (function() {
     }, delayMs || 2200);
   }
 
+  function bindAudioExclusivityGuards() {
+    if (S.audioGuardsBound) return;
+    S.audioGuardsBound = true;
+    ['ttsAudio', 'ttsAudio2'].forEach(function(id) {
+      var el = $(id);
+      if (!el) return;
+      var enforceGuard = function() {
+        if (el._isSilentUnlock) return;
+        var valid = (
+          S.activeVoiceChannel === 'audio' &&
+          S.activeAudioId === id &&
+          el._activeToken === S.speechToken &&
+          el._activeAttempt === S.speechAttemptSeq
+        );
+        if (!valid) {
+          hardStopAudioEl(el);
+        }
+      };
+      el.addEventListener('play', enforceGuard);
+      el.addEventListener('playing', enforceGuard);
+    });
+  }
+
   function unlockAudio() {
+    bindAudioExclusivityGuards();
     getAudioCtx();
     if (S.ttsAudioUnlocked) return;
     S.ttsAudioUnlocked = true;
+    // Chỉ mồi im lặng khi hiện tại chưa có kênh giọng đọc nào đang chạy
+    if (S.isSpeaking || S.activeVoiceChannel) return;
     ['ttsAudio', 'ttsAudio2'].forEach(function(id) {
       try {
         var a = $(id);
-        if (a && a.paused && !a.src) {
+        if (a && a.paused && !a.getAttribute('src')) {
+          a._isSilentUnlock = true;
           a.src = SILENT_WAV;
+          var doneSilent = function() {
+            if (a._isSilentUnlock) {
+              a._isSilentUnlock = false;
+              try { a.pause(); a.removeAttribute('src'); } catch (e) {}
+            }
+          };
+          a.onended = doneSilent;
           var p = a.play();
-          if (p && typeof p.catch === 'function') p.catch(function() {});
+          if (p && typeof p.then === 'function') {
+            p.then(function() { setTimeout(doneSilent, 40); }).catch(doneSilent);
+          } else {
+            setTimeout(doneSilent, 60);
+          }
         }
       } catch (e) {}
     });
@@ -609,7 +656,7 @@ window.HLApp = (function() {
     });
     if (S.mode === 'learn') {
       if (locked) {
-        $('diceTurnHint').textContent = '⏳ Bé nghe hết câu thoại rồi bấm tiếp nhé!';
+        $('diceTurnHint').textContent = '⏳ ' + getChildCallInfo().vnCap + ' nghe hết câu thoại rồi bấm tiếp nhé!';
       } else if (S.learnPool.length) {
         $('diceTurnHint').textContent = S.turnRemaining.length > 0
           ? ('Còn ' + S.turnRemaining.length + ' thẻ chưa xem trong lượt')
@@ -630,7 +677,7 @@ window.HLApp = (function() {
 
   function isLearnNavBlocked() {
     if (S.mode === 'learn' && S.waitSpeechLock && S.autoSpeak && S.isSpeaking) {
-      showToast('🔊 Bé nghe hết câu thoại rồi hãy chuyển nhé!');
+      showToast('🔊 ' + getChildCallInfo().vnCap + ' nghe hết câu thoại rồi hãy chuyển nhé!');
       var sb = $('btnSpeak');
       sb.classList.remove('remind-pulse');
       void sb.offsetWidth;
@@ -647,25 +694,46 @@ window.HLApp = (function() {
     clearTimeout(S.speechWakeTimer); S.speechWakeTimer = null;
   }
 
-  function stopAudioEl(el) {
+  function hardStopAudioEl(el) {
     if (!el) return;
     try {
+      el._activeToken = 0;
+      el._activeAttempt = 0;
+      el._isSilentUnlock = false;
       el.onplaying = null;
       el.onended = null;
       el.onerror = null;
       el.pause();
+      if (el.getAttribute('src')) {
+        el.removeAttribute('src');
+        el.load(); // Hủy triệt để luồng tải mạng đang treo trên Android/iOS để không bao giờ phát muộn!
+      }
     } catch (e) {}
+  }
+
+  function cancelLocalSpeech() {
+    if (S.activeUtterance) {
+      try {
+        S.activeUtterance.onstart = null;
+        S.activeUtterance.onend = null;
+        S.activeUtterance.onerror = null;
+      } catch (e) {}
+      S.activeUtterance = null;
+    }
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
   }
 
   function stopAllSpeech() {
     S.speechToken++;
+    S.speechAttemptSeq++;
+    S.activeVoiceChannel = '';
+    S.activeAudioId = '';
     clearSpeechTimers();
-    stopAudioEl($('ttsAudio'));
-    stopAudioEl($('ttsAudio2'));
-    if ('speechSynthesis' in window) {
-      try { window.speechSynthesis.cancel(); } catch (e) {}
-    }
-    S.activeUtterance = null;
+    hardStopAudioEl($('ttsAudio'));
+    hardStopAudioEl($('ttsAudio2'));
+    cancelLocalSpeech();
     setSpeakingState(false);
     scheduleAudioKeepAliveStop(1800);
   }
@@ -688,7 +756,9 @@ window.HLApp = (function() {
   }
 
   // Play a queue of speech segments: [{ text: '...', lang: 'vi'|'en' }, ...]
+  // Kênh âm thanh ĐỘC QUYỀN (Single-Channel Mutex): Tại mọi thời điểm chỉ TỐI ĐA 1 giọng nói được phép phát!
   function speakQueue(segments, onAllDone) {
+    bindAudioExclusivityGuards();
     stopAllSpeech();
     var myToken = S.speechToken;
     var queue = (segments || []).filter(function(seg) { return seg && seg.text && seg.text.trim(); });
@@ -706,6 +776,8 @@ window.HLApp = (function() {
     function nextSegment() {
       if (myToken !== S.speechToken) return;
       if (idx >= queue.length) {
+        S.activeVoiceChannel = '';
+        S.activeAudioId = '';
         setSpeakingState(false);
         scheduleAudioKeepAliveStop(2500);
         if (typeof onAllDone === 'function') onAllDone();
@@ -717,19 +789,23 @@ window.HLApp = (function() {
       var nextAudio = audioEls[(curIdx + 1) % 2];
       var nextSeg = queue[curIdx + 1] || null;
 
-      // Nạp sẵn (preload) chặng tiếp theo vào thẻ audio phụ trong khi chặng hiện tại đang phát
-      if (nextSeg && nextAudio && navigator.onLine !== false) {
-        try {
-          stopAudioEl(nextAudio);
-          nextAudio.src = buildTtsUrls(nextSeg.text, nextSeg.lang)[0];
-          nextAudio.load();
-        } catch (e) {}
+      // Đảm bảo thẻ audio còn lại luôn im lặng tuyệt đối trước khi nạp sẵn (preload) chặng sau
+      if (nextAudio) {
+        hardStopAudioEl(nextAudio);
+        if (nextSeg && navigator.onLine !== false) {
+          try {
+            nextAudio._activeToken = 0;
+            nextAudio._activeAttempt = 0;
+            nextAudio.src = buildTtsUrls(nextSeg.text, nextSeg.lang)[0];
+            nextAudio.load();
+          } catch (e) {}
+        }
       }
 
-      playSingleSegment(seg.text.trim(), seg.lang === 'en' ? 'en' : 'vi', curAudio, myToken, nextSegment);
+      playSingleSegment(seg.text.trim(), seg.lang === 'en' ? 'en' : 'vi', curAudio, nextAudio, myToken, nextSegment);
     }
 
-    // Nếu loa/DAC vừa ngủ -> đợi 170ms cho mạch âm thanh Samsung Tab mở hoàn toàn trước khi phát âm đầu tiên!
+    // Nếu loa/DAC vừa ngủ -> đợi 170ms cho mạch âm thanh Samsung Tab / điện thoại mở hoàn toàn trước khi phát âm đầu tiên!
     if (!alreadyAwake) {
       S.speechWakeTimer = setTimeout(nextSegment, 170);
     } else {
@@ -737,16 +813,32 @@ window.HLApp = (function() {
     }
   }
 
-  function playSingleSegment(text, lang, audioEl, myToken, onDone) {
+  function playSingleSegment(text, lang, audioEl, otherAudioEl, myToken, onDone) {
     var doneFired = false;
-    var finishWithTailBuffer = function(tailMs) {
+    var fallbackStarted = false;
+    var audio = audioEl || $('ttsAudio');
+
+    var finishWithTailBuffer = function(tailMs, forceStopNow) {
       if (doneFired || myToken !== S.speechToken) return;
       doneFired = true;
       clearSpeechTimers();
-      // Đợi thêm 260ms cho bộ đệm phần cứng xả sạch âm tiết/phụ âm cuối ra loa
+      if (audio) {
+        audio.onplaying = null;
+        audio.onended = null;
+        audio.onerror = null;
+      }
+      if (forceStopNow) {
+        S.activeVoiceChannel = '';
+        S.activeAudioId = '';
+        hardStopAudioEl(audio);
+        cancelLocalSpeech();
+      }
       if (tailMs > 0) {
         S.speechTailTimer = setTimeout(function() {
-          if (myToken === S.speechToken) onDone();
+          if (myToken === S.speechToken) {
+            if (audio && !audio.paused) hardStopAudioEl(audio);
+            onDone();
+          }
         }, tailMs);
       } else {
         onDone();
@@ -754,56 +846,106 @@ window.HLApp = (function() {
     };
 
     var fallbackLocal = function() {
-      if (myToken !== S.speechToken || doneFired) return;
+      // Đảm bảo fallbackLocal chỉ được phép chạy ĐÚNG 1 LẦN DUY NHẤT cho mỗi chặng
+      if (myToken !== S.speechToken || doneFired || fallbackStarted) return;
+      fallbackStarted = true;
+      var fbAttempt = ++S.speechAttemptSeq;
       clearSpeechTimers();
+
+      // KHÓA ĐỘC QUYỀN: Dừng và xả sạch CẢ 2 thẻ <audio> trước khi chuyển sang giọng hệ thống!
+      S.activeVoiceChannel = 'synth';
+      S.activeAudioId = '';
+      hardStopAudioEl($('ttsAudio'));
+      hardStopAudioEl($('ttsAudio2'));
+      cancelLocalSpeech();
+
       var voice = findVoiceForLang(lang);
       if (!voice) {
-        finishWithTailBuffer(600);
+        finishWithTailBuffer(450, true);
         return;
       }
-      try {
-        window.speechSynthesis.cancel();
-      } catch (e) {}
 
-      // Đợi 80ms sau cancel() để Android/Samsung TTS engine không nuốt âm đầu câu!
+      // Đợi 110ms sau cancel() để Android/iOS TTS engine xả sạch hàng đợi cũ, không nuốt âm và không đọc chồng!
       S.speechWakeTimer = setTimeout(function() {
-        if (myToken !== S.speechToken || doneFired) return;
+        if (myToken !== S.speechToken || doneFired || fbAttempt !== S.speechAttemptSeq || S.activeVoiceChannel !== 'synth') return;
         try {
           var u = new SpeechSynthesisUtterance(padTextForTts(text));
           u.voice = voice;
           u.lang = voice.lang || (lang === 'en' ? 'en-US' : 'vi-VN');
           u.rate = lang === 'en' ? 0.90 : 0.92;
           u.pitch = 1.0;
+          var synthStarted = false;
           u.onstart = function() {
-            if (myToken !== S.speechToken) return;
+            if (myToken !== S.speechToken || fbAttempt !== S.speechAttemptSeq || S.activeVoiceChannel !== 'synth') {
+              cancelLocalSpeech();
+              return;
+            }
+            synthStarted = true;
             setSpeakingState(true);
-            clearTimeout(S.speechLoadTimer);
-            S.speechPlayTimer = setTimeout(function() { finishWithTailBuffer(0); }, Math.max(6000, text.length * 160 + 3000));
+            clearTimeout(S.speechLoadTimer); S.speechLoadTimer = null;
+            clearTimeout(S.speechPlayTimer);
+            S.speechPlayTimer = setTimeout(function() {
+              if (myToken === S.speechToken && fbAttempt === S.speechAttemptSeq) finishWithTailBuffer(0, true);
+            }, Math.max(6500, text.length * 170 + 3500));
           };
-          u.onend = function() { finishWithTailBuffer(240); };
-          u.onerror = function() { finishWithTailBuffer(120); };
+          u.onend = function() {
+            if (myToken === S.speechToken && fbAttempt === S.speechAttemptSeq) finishWithTailBuffer(240, false);
+          };
+          u.onerror = function() {
+            if (myToken === S.speechToken && fbAttempt === S.speechAttemptSeq) finishWithTailBuffer(120, true);
+          };
           S.activeUtterance = u;
-          S.speechLoadTimer = setTimeout(function() { finishWithTailBuffer(0); }, 5000);
+          S.speechLoadTimer = setTimeout(function() {
+            if (myToken !== S.speechToken || doneFired || fbAttempt !== S.speechAttemptSeq) return;
+            // Một số máy Android đọc mà không bắn sự kiện onstart -> kiểm tra speaking trước khi cắt
+            if (!synthStarted && 'speechSynthesis' in window && window.speechSynthesis.speaking) {
+              clearTimeout(S.speechPlayTimer);
+              S.speechPlayTimer = setTimeout(function() {
+                if (myToken === S.speechToken && fbAttempt === S.speechAttemptSeq) finishWithTailBuffer(0, true);
+              }, Math.max(4500, text.length * 150 + 2000));
+              return;
+            }
+            finishWithTailBuffer(0, true);
+          }, 5500);
           window.speechSynthesis.speak(u);
-        } catch (e) { finishWithTailBuffer(0); }
-      }, 80);
+        } catch (e) { finishWithTailBuffer(0, true); }
+      }, 110);
     };
 
     if (navigator.onLine === false) { fallbackLocal(); return; }
 
     var urls = buildTtsUrls(text, lang);
     var uIdx = 0;
-    var audio = audioEl || $('ttsAudio');
 
     var tryUrl = function() {
-      if (myToken !== S.speechToken || doneFired) return;
+      if (myToken !== S.speechToken || doneFired || fallbackStarted) return;
       clearSpeechTimers();
       if (uIdx >= urls.length) { fallbackLocal(); return; }
 
+      var myAttempt = ++S.speechAttemptSeq;
       var targetUrl = urls[uIdx++];
-      stopAudioEl(audio);
-      // Nếu đã preload đúng URL này từ chặng trước thì không cần gán lại src
-      if (audio.src !== targetUrl) {
+
+      // KHÓA ĐỘC QUYỀN KÊNH AUDIO: Luôn hủy giọng hệ thống & đảm bảo thẻ audio còn lại đang dừng hẳn
+      cancelLocalSpeech();
+      if (otherAudioEl) {
+        otherAudioEl._activeToken = 0;
+        otherAudioEl._activeAttempt = 0;
+        try { if (!otherAudioEl.paused) otherAudioEl.pause(); } catch (e) {}
+      }
+
+      var alreadyPreloaded = (audio.getAttribute('src') === targetUrl || audio.src === targetUrl);
+      audio.onplaying = null;
+      audio.onended = null;
+      audio.onerror = null;
+      try { audio.pause(); } catch (e) {}
+
+      S.activeVoiceChannel = 'audio';
+      S.activeAudioId = audio.id;
+      audio._isSilentUnlock = false;
+      audio._activeToken = myToken;
+      audio._activeAttempt = myAttempt;
+
+      if (!alreadyPreloaded) {
         audio.src = targetUrl;
       }
       audio.playbackRate = 1.0; // QUAN TRỌNG: Giữ đúng 1.0 để MediaCodec Android không bao giờ cắt cụt âm cuối MP3!
@@ -812,36 +954,56 @@ window.HLApp = (function() {
         $('speakSub').textContent = lang === 'en' ? 'Đang đọc Tiếng Anh...' : 'Đang đọc Tiếng Việt...';
       }
 
+      var isStillCurrent = function() {
+        return (
+          myToken === S.speechToken &&
+          myAttempt === S.speechAttemptSeq &&
+          !doneFired &&
+          !fallbackStarted &&
+          S.activeVoiceChannel === 'audio' &&
+          S.activeAudioId === audio.id
+        );
+      };
+
+      var advanceOnFailure = function() {
+        if (!isStillCurrent()) return;
+        hardStopAudioEl(audio);
+        tryUrl();
+      };
+
       // Giai đoạn 1: Hẹn giờ tải mạng (chỉ kích hoạt nếu 4.5s không bắt đầu phát được)
       S.speechLoadTimer = setTimeout(function() {
-        if (myToken === S.speechToken && !doneFired) tryUrl();
+        advanceOnFailure();
       }, 4500);
 
       audio.onplaying = function() {
-        if (myToken !== S.speechToken || doneFired) return;
+        if (!isStillCurrent()) { hardStopAudioEl(audio); return; }
         clearTimeout(S.speechLoadTimer);
         S.speechLoadTimer = null;
         // Giai đoạn 2: Hẹn giờ an toàn CHỈ bắt đầu đếm từ lúc âm thanh thực sự phát!
         var durMs = (isFinite(audio.duration) && audio.duration > 0)
-          ? Math.round(audio.duration * 1000 + 2000)
-          : Math.max(5500, text.length * 150 + 3200);
+          ? Math.round(audio.duration * 1000 + 2200)
+          : Math.max(5800, text.length * 160 + 3400);
         clearTimeout(S.speechPlayTimer);
-        S.speechPlayTimer = setTimeout(function() { finishWithTailBuffer(0); }, durMs);
+        S.speechPlayTimer = setTimeout(function() {
+          if (isStillCurrent()) finishWithTailBuffer(0, true);
+        }, durMs);
       };
 
       audio.onended = function() {
-        finishWithTailBuffer(280);
+        if (!isStillCurrent()) return;
+        finishWithTailBuffer(280, false);
       };
 
       audio.onerror = function() {
-        if (myToken === S.speechToken && !doneFired) tryUrl();
+        advanceOnFailure();
       };
 
       try { audio.currentTime = 0; } catch (e) {}
       var p = audio.play();
       if (p && typeof p.catch === 'function') {
         p.catch(function() {
-          if (myToken === S.speechToken && !doneFired) tryUrl();
+          advanceOnFailure();
         });
       }
     };
@@ -1409,7 +1571,7 @@ window.HLApp = (function() {
         var tail = S.turnRemaining.pop();
         S.turnRemaining.unshift(tail);
       }
-      showToast('🎉 Bé đã học hết lượt! Bắt đầu lượt mới nhé!');
+      showToast('🎉 ' + getChildCallInfo().vnCap + ' đã học hết lượt! Bắt đầu lượt mới nhé!');
     }
     return S.turnRemaining.pop();
   }
@@ -1743,6 +1905,7 @@ window.HLApp = (function() {
     $('qsChoicesSeg').querySelectorAll('.qs-seg-btn').forEach(function(b) {
       b.classList.toggle('active', Number(b.dataset.val) === S.numChoices);
     });
+    if ($('qsNoWrongCheck')) $('qsNoWrongCheck').checked = !!S.quizNoWrongMode;
 
     var mistakeCnt = getMistakeItemIds().length;
     var btnMis = $('btnQsMistakesOnly');
@@ -1776,7 +1939,7 @@ window.HLApp = (function() {
 
   function buildQuizSummaryLabel() {
     if (S.quizMistakeOnly) {
-      return '🔁 Đang ôn ' + S.quizPool.length + ' hình bé hay nhầm (Bấm để đổi đề)';
+      return (S.quizNoWrongMode ? '🛡️ Không chọn nhầm · ' : '') + '🔁 Đang ôn ' + S.quizPool.length + ' hình ' + getChildCallInfo().vnLower + ' hay nhầm (Bấm để đổi đề)';
     }
     var visTopics = getActiveVisibleTopics();
     var parts = [];
@@ -1790,7 +1953,8 @@ window.HLApp = (function() {
         picked.forEach(function(g) { parts.push((g.icon || '') + ' ' + g.nameVN); });
       }
     });
-    return '📝 ' + (parts.length ? parts.join(' + ') : 'Chọn đề') + ' (' + S.quizPool.length + ' hình)';
+    var strictTag = S.quizNoWrongMode ? '🛡️ Không chọn nhầm · ' : '';
+    return strictTag + '📝 ' + (parts.length ? parts.join(' + ') : 'Chọn đề') + ' (' + S.quizPool.length + ' hình)';
   }
 
   function prepareAndStartQuiz(speakNow) {
@@ -1882,13 +2046,123 @@ window.HLApp = (function() {
     return shuffleArr(picked);
   }
 
+  // =========================================================================
+  // 9A. CALL BY CHILD NAME & QUIZ NO-WRONG MODE PREFERENCES
+  // =========================================================================
+  function getDefaultAccountChildName() {
+    var raw = (S.user && S.user.fullName) ? String(S.user.fullName).trim() : '';
+    return raw;
+  }
+
+  function formatChildCallInfo(enabled, customName) {
+    var raw = String(customName || '').trim() || getDefaultAccountChildName();
+    if (!enabled || !raw) {
+      return { enabled: false, vnLower: 'bé', vnCap: 'Bé', en: '' };
+    }
+    var hasPrefix = /^(bé|em|con)\s+/i.test(raw);
+    var vnLower, vnCap, enName;
+    if (hasPrefix) {
+      vnLower = raw.charAt(0).toLowerCase() + raw.slice(1);
+      vnCap = raw.charAt(0).toUpperCase() + raw.slice(1);
+      enName = raw.replace(/^(bé|em|con)\s+/i, '').trim() || raw;
+    } else {
+      vnLower = 'bé ' + raw;
+      vnCap = 'Bé ' + raw;
+      enName = raw;
+    }
+    return { enabled: true, vnLower: vnLower, vnCap: vnCap, en: enName };
+  }
+
+  function getChildCallInfo() {
+    return formatChildCallInfo(S.callByName, S.childCallName);
+  }
+
+  function saveChildCallPrefs() {
+    if (!S.user || !S.user.userId) return;
+    try {
+      localStorage.setItem(LS_CHILD_PREFS_KEY + '_' + S.user.userId, JSON.stringify({
+        callByName: !!S.callByName,
+        childCallName: String(S.childCallName || '').trim()
+      }));
+    } catch (e) {}
+  }
+
+  function loadChildCallPrefs() {
+    S.callByName = false;
+    S.childCallName = '';
+    if (!S.user || !S.user.userId) return;
+    try {
+      var raw = localStorage.getItem(LS_CHILD_PREFS_KEY + '_' + S.user.userId);
+      if (raw) {
+        var obj = JSON.parse(raw);
+        S.callByName = !!obj.callByName;
+        S.childCallName = String(obj.childCallName || '').trim();
+      }
+    } catch (e) {}
+  }
+
+  function saveQuizPrefs() {
+    if (!S.user || !S.user.userId) return;
+    try {
+      localStorage.setItem(LS_QUIZ_PREFS_KEY + '_' + S.user.userId, JSON.stringify({
+        noWrongMode: !!S.quizNoWrongMode
+      }));
+    } catch (e) {}
+  }
+
+  function loadQuizPrefs() {
+    S.quizNoWrongMode = false;
+    if (!S.user || !S.user.userId) return;
+    try {
+      var raw = localStorage.getItem(LS_QUIZ_PREFS_KEY + '_' + S.user.userId);
+      if (raw) {
+        var obj = JSON.parse(raw);
+        S.quizNoWrongMode = !!obj.noWrongMode;
+      }
+    } catch (e) {}
+  }
+
+  function updateSettingsCallNamePreview() {
+    var enabled = getSegRowVal('setCallByNameRow') === '1';
+    var inp = $('setChildCallName');
+    var wrap = $('setChildNameWrap');
+    var prev = $('setCallNamePreview');
+    var accName = getDefaultAccountChildName();
+    if (inp) {
+      inp.placeholder = accName
+        ? ('Tên gọi bé (để trống = dùng "' + accName + '")')
+        : 'Nhập tên bé (VD: Vừng, Bông, Minh Anh)...';
+    }
+    if (wrap) wrap.style.display = enabled ? 'flex' : 'none';
+    if (prev) {
+      var info = formatChildCallInfo(enabled, inp ? inp.value : '');
+      if (enabled && !info.enabled) {
+        prev.textContent = '⚠️ Hãy nhập tên gọi bé vào ô trên để bắt đầu gọi tên nhé!';
+      } else {
+        prev.textContent = '🔊 Mẫu đọc: "' + info.vnCap + ' ơi, đâu là xe tăng nào?"' +
+          (info.en ? (' · EN: "' + info.en + ', where is tank?"') : '');
+      }
+    }
+  }
+
   function getQuizPromptText(item) {
+    var c = getChildCallInfo();
     if (S.quizLang === 'en') {
       var en = getItemTextEN(item) || getItemTextVN(item);
-      return { htmlLabel: en, speak: 'Where is ' + en + '?', lang: 'en', prefix: 'Where is ', sub: 'Tap the right picture!' };
+      var enPrefix = c.en ? (c.en + ', where is ') : 'Where is ';
+      return { htmlLabel: en, speak: enPrefix + en + '?', lang: 'en', prefix: enPrefix, sub: 'Tap the right picture!' };
     }
     var vn = getItemTextVN(item);
-    return { htmlLabel: item.nameVN, speak: 'Đố bé đâu là ' + vn.toLowerCase() + '?', lang: 'vi', prefix: 'Đố bé đâu là ', sub: 'Bé hãy chạm vào đúng hình nhé!' };
+    var vnSpeak = c.enabled
+      ? pickOne([c.vnCap + ' ơi, đâu là ' + vn.toLowerCase() + '?', 'Đố ' + c.vnLower + ' đâu là ' + vn.toLowerCase() + '?'])
+      : ('Đố bé đâu là ' + vn.toLowerCase() + '?');
+    return {
+      htmlLabel: item.nameVN,
+      speak: vnSpeak,
+      lang: 'vi',
+      prefix: 'Đố ' + c.vnLower + ' đâu là ',
+      sub: c.vnCap + ' hãy chạm vào đúng hình nhé!'
+    };
   }
 
   function scheduleQuestionRepeat(delayMs) {
@@ -1897,9 +2171,13 @@ window.HLApp = (function() {
     S.repeatTimer = setTimeout(function() {
       if (S.mode !== 'quiz' || S.isQuizPaused || S.isRoundSolved || !S.quizTarget) return;
       var q = getQuizPromptText(S.quizTarget);
+      var c = getChildCallInfo();
+      var vnTarget = getItemTextVN(S.quizTarget).toLowerCase();
       var msg = q.lang === 'en'
-        ? pickOne(['Where is ' + q.htmlLabel + '?', 'Can you find ' + q.htmlLabel + '?'])
-        : pickOne(['Đố bé đâu là ' + getItemTextVN(S.quizTarget).toLowerCase() + '?', 'Bé ơi, đâu là ' + getItemTextVN(S.quizTarget).toLowerCase() + ' nào?']);
+        ? (c.en
+            ? pickOne([c.en + ', where is ' + q.htmlLabel + '?', 'Can you find ' + q.htmlLabel + ', ' + c.en + '?'])
+            : pickOne(['Where is ' + q.htmlLabel + '?', 'Can you find ' + q.htmlLabel + '?']))
+        : pickOne(['Đố ' + c.vnLower + ' đâu là ' + vnTarget + '?', c.vnCap + ' ơi, đâu là ' + vnTarget + ' nào?']);
       $('btnPrompt').classList.remove('praise', 'remind');
       speakQueue([{ text: msg, lang: q.lang }], function() {
         if (S.mode === 'quiz' && !S.isRoundSolved && !S.isQuizPaused) scheduleQuestionRepeat(6200);
@@ -1965,6 +2243,11 @@ window.HLApp = (function() {
       card.addEventListener('pointerdown', function(e) {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         if (card.disabled || S.isRoundSolved) return;
+        // Chế độ Không cho chọn nhầm: chạm vào thẻ sai bị bỏ qua hoàn toàn (không rung, không nháy, không tiếng)
+        if (S.quizNoWrongMode && S.quizTarget && item.id !== S.quizTarget.id) {
+          e.preventDefault();
+          return;
+        }
         if (isShieldActive() && e.pointerType === 'touch') {
           var vw = window.innerWidth || 0, vh = window.innerHeight || 0;
           if (e.clientX <= 12 || e.clientX >= vw - 12 || e.clientY <= 12 || e.clientY >= vh - 12) return;
@@ -1984,6 +2267,7 @@ window.HLApp = (function() {
       card.onclick = function(e) {
         // Bỏ qua synthetic click ngay sau pointerdown; vẫn hỗ trợ click từ bàn phím (Enter/Space/phím 1-4)
         if (card._lastPointerTap && (Date.now() - card._lastPointerTap) < 600) return;
+        if (S.quizNoWrongMode && S.quizTarget && item.id !== S.quizTarget.id) return;
         handleQuizChoiceTap(item, card);
       };
       grid.appendChild(card);
@@ -2163,9 +2447,13 @@ window.HLApp = (function() {
   function handleQuizChoiceTap(item, cardEl) {
     if (S.mode !== 'quiz' || S.isRoundSolved || cardEl.disabled) return;
     if (Date.now() < S.roundAcceptAt) return;
+    // Chế độ Không cho chọn nhầm: phớt lờ hoàn toàn đáp án sai (không rung, không tiếng, không đọc, không ghi sai)
+    if (S.quizNoWrongMode && S.quizTarget && item.id !== S.quizTarget.id) return;
+
     unlockAudio();
     clearTimeout(S.repeatTimer);
 
+    var c = getChildCallInfo();
     var isEN = S.quizLang === 'en';
     var targetSpeak = isEN ? (getItemTextEN(S.quizTarget) || getItemTextVN(S.quizTarget)) : getItemTextVN(S.quizTarget).toLowerCase();
     var pickedSpeak = isEN ? (getItemTextEN(item) || getItemTextVN(item)) : getItemTextVN(item).toLowerCase();
@@ -2177,9 +2465,9 @@ window.HLApp = (function() {
       clearQuizTimers();
       recordProgressEvent(S.quizTarget.id, true);
 
-      $('choicesGrid').querySelectorAll('.choice-card').forEach(function(c) {
-        c.disabled = true;
-        if (c !== cardEl) c.classList.add('other-dim');
+      $('choicesGrid').querySelectorAll('.choice-card').forEach(function(card) {
+        card.disabled = true;
+        if (card !== cardEl) card.classList.add('other-dim');
       });
       cardEl.classList.add('correct-win');
       cardEl.querySelector('.choice-caption').textContent = (isEN ? '🎉 Great! ' : '🎉 Đúng rồi! ') + targetDisplay;
@@ -2192,13 +2480,18 @@ window.HLApp = (function() {
 
       $('btnPrompt').classList.remove('remind');
       $('btnPrompt').classList.add('praise');
-      $('promptQuestion').innerHTML = (isEN ? 'Awesome! ' : 'Đúng rồi, giỏi quá! ') + '<span class="prompt-target"></span>!';
+      var winTitle = isEN
+        ? (c.en ? ('Awesome, ' + c.en + '! ') : 'Awesome! ')
+        : ('Đúng rồi, ' + c.vnLower + ' giỏi quá! ');
+      $('promptQuestion').innerHTML = winTitle + '<span class="prompt-target"></span>!';
       $('promptQuestion').querySelector('.prompt-target').textContent = targetDisplay;
       $('promptSub').textContent = isEN ? 'Tap here to skip to next question!' : 'Bấm vào đây để sang câu tiếp ngay!';
 
       var praises = isEN
-        ? ['Awesome! That is ' + targetSpeak + '!', 'Great job! You found ' + targetSpeak + '!', 'Well done! It is ' + targetSpeak + '!']
-        : ['Đúng rồi, giỏi quá! Đây là ' + targetSpeak + '!', 'Hoan hô bé! Đúng là ' + targetSpeak + ' rồi!', 'Tuyệt vời quá! Bé tìm đúng ' + targetSpeak + ' rồi!'];
+        ? (c.en
+            ? ['Awesome, ' + c.en + '! That is ' + targetSpeak + '!', 'Great job, ' + c.en + '! You found ' + targetSpeak + '!', 'Well done, ' + c.en + '! It is ' + targetSpeak + '!']
+            : ['Awesome! That is ' + targetSpeak + '!', 'Great job! You found ' + targetSpeak + '!', 'Well done! It is ' + targetSpeak + '!'])
+        : ['Đúng rồi, ' + c.vnLower + ' giỏi quá! Đây là ' + targetSpeak + '!', 'Hoan hô ' + c.vnLower + '! Đúng là ' + targetSpeak + ' rồi!', 'Tuyệt vời quá! ' + c.vnCap + ' tìm đúng ' + targetSpeak + ' rồi!'];
       var myKey = S.lastRoundKey;
       speakQueue([{ text: pickOne(praises), lang: isEN ? 'en' : 'vi' }], function() {
         if (S.mode !== 'quiz' || myKey !== S.lastRoundKey || S.isQuizPaused) return;
@@ -2218,11 +2511,13 @@ window.HLApp = (function() {
       $('btnPrompt').classList.add('remind');
       $('promptSub').textContent = isEN
         ? ('Oops! That is ' + pickedSpeak + ', try again!')
-        : ('Đó là ' + item.nameVN + ' cơ mà, không phải ' + S.quizTarget.nameVN + '. Chọn lại nhé!');
+        : ('Đó là ' + item.nameVN + ' cơ mà, không phải ' + S.quizTarget.nameVN + '. ' + c.vnCap + ' chọn lại nhé!');
 
       var wrongs = isEN
-        ? ['Oops! That is ' + pickedSpeak + ', not ' + targetSpeak + '. Try again!']
-        : ['Bé chọn sai rồi! Đó là ' + pickedSpeak + ' cơ mà, không phải ' + targetSpeak + '. Bé chọn lại đi nhé!'];
+        ? (c.en
+            ? ['Oops, ' + c.en + '! That is ' + pickedSpeak + ', not ' + targetSpeak + '. Try again!']
+            : ['Oops! That is ' + pickedSpeak + ', not ' + targetSpeak + '. Try again!'])
+        : [c.vnCap + ' chọn sai rồi! Đó là ' + pickedSpeak + ' cơ mà, không phải ' + targetSpeak + '. ' + c.vnCap + ' chọn lại đi nhé!'];
       var myKey = S.lastRoundKey;
       speakQueue([{ text: pickOne(wrongs), lang: isEN ? 'en' : 'vi' }], function() {
         if (S.mode === 'quiz' && myKey === S.lastRoundKey && !S.isRoundSolved && !S.isQuizPaused) {
@@ -2762,6 +3057,9 @@ window.HLApp = (function() {
     syncSegRow('setDeviceRow', S.user.deviceType || 'phone');
     syncSegRow('setLearnLangRow', S.learnLang);
     syncSegRow('setWaitSpeechRow', S.waitSpeechLock ? '1' : '0');
+    syncSegRow('setCallByNameRow', S.callByName ? '1' : '0');
+    if ($('setChildCallName')) $('setChildCallName').value = S.childCallName || '';
+    updateSettingsCallNamePreview();
     syncSegRow('setQuizLangRow', S.quizLang);
     syncSegRow('setQuizChoicesRow', String(S.numChoices));
 
@@ -2833,6 +3131,8 @@ window.HLApp = (function() {
     startUnifiedProgressSyncLoop();
 
     loadEffectiveLangPrefs();
+    loadChildCallPrefs();
+    loadQuizPrefs();
     S.numChoices = Number(S.user.quizChoices) || 3;
     $('choicesLabel').textContent = S.numChoices + ' thẻ';
     $('scoreVal').textContent = String(S.progress.totalStars || 0);
@@ -3219,6 +3519,15 @@ window.HLApp = (function() {
       $('choicesLabel').textContent = S.numChoices + ' thẻ';
       $('qsChoicesSeg').querySelectorAll('.qs-seg-btn').forEach(function(x) { x.classList.toggle('active', x === b); });
     });
+    if ($('qsNoWrongCheck')) {
+      $('qsNoWrongCheck').onchange = function() {
+        S.quizNoWrongMode = !!$('qsNoWrongCheck').checked;
+        saveQuizPrefs();
+        showToast(S.quizNoWrongMode
+          ? '🛡️ Đã bật: Không cho chọn nhầm (chỉ bấm đúng mới ăn)'
+          : '🔓 Đã tắt: Cho phép thử bấm và nghe nhắc khi chọn sai');
+      };
+    }
     $('btnQsSelectAll').onclick = function() {
       getActiveVisibleTopics().filter(function(t) { return !t.isLocked; }).forEach(function(t) {
         getPlayableGroupsForTopic(t.id).forEach(function(g) { S.quizSelectedGroupIds.add(g.id); });
@@ -3286,18 +3595,25 @@ window.HLApp = (function() {
     $('btnOpenSettings').onclick = openSettingsModal;
     $('btnCloseSettings').onclick = function() { $('settingsModal').classList.remove('open'); };
     $('settingsModal').onclick = function(e) { if (e.target === $('settingsModal')) $('settingsModal').classList.remove('open'); };
-    ['setDeviceRow', 'setLearnLangRow', 'setWaitSpeechRow', 'setQuizLangRow', 'setQuizChoicesRow'].forEach(function(rowId) {
+    ['setDeviceRow', 'setLearnLangRow', 'setWaitSpeechRow', 'setCallByNameRow', 'setQuizLangRow', 'setQuizChoicesRow'].forEach(function(rowId) {
       $(rowId).addEventListener('click', function(e) {
         var b = e.target.closest('.seg-opt');
-        if (b) syncSegRow(rowId, b.dataset.val);
+        if (b) { syncSegRow(rowId, b.dataset.val); if (rowId === 'setCallByNameRow') updateSettingsCallNamePreview(); }
       });
     });
+
+    if ($('setChildCallName')) {
+      $('setChildCallName').oninput = updateSettingsCallNamePreview;
+    }
 
     $('btnSaveSettings').onclick = function() {
       var newDev = getSegRowVal('setDeviceRow') || 'phone';
       var newLearnLang = getSegRowVal('setLearnLangRow') || 'both';
       var newWaitSpeech = getSegRowVal('setWaitSpeechRow') !== '0';
       setWaitSpeechLock(newWaitSpeech, false);
+      S.callByName = getSegRowVal('setCallByNameRow') === '1';
+      S.childCallName = $('setChildCallName') ? $('setChildCallName').value.trim() : '';
+      saveChildCallPrefs();
       var newQuizLang = getSegRowVal('setQuizLangRow') || 'vi';
       var newChoices = Number(getSegRowVal('setQuizChoicesRow')) || 3;
 

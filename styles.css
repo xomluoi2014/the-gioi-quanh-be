@@ -2181,3 +2181,93 @@
   body.kid-lock-active #quizView .board-wrap {
     padding-top: 8px;
   }
+
+  /* ==================== V10.3: QUIZ NO-WRONG MODE & CALL BY CHILD NAME ==================== */
+  .qs-nowrong-row {
+    display: flex;
+    align-items: center;
+  }
+  .qs-nowrong-toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 10px;
+    border-radius: 11px;
+    background: #F8FAFC;
+    border: 1.5px solid #CBD5E1;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .qs-nowrong-toggle:has(input:checked) {
+    background: #ECFDF5;
+    border-color: #10B981;
+  }
+  .qs-nowrong-toggle input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+  }
+  .qs-nowrong-switch {
+    position: relative;
+    width: 36px;
+    height: 20px;
+    border-radius: 999px;
+    background: #CBD5E1;
+    flex-shrink: 0;
+    transition: background 0.18s ease;
+  }
+  .qs-nowrong-switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.28);
+    transition: transform 0.18s ease;
+  }
+  .qs-nowrong-toggle input:checked + .qs-nowrong-switch {
+    background: #10B981;
+  }
+  .qs-nowrong-toggle input:checked + .qs-nowrong-switch::after {
+    transform: translateX(16px);
+  }
+  .qs-nowrong-text {
+    font-size: 12.2px;
+    font-weight: 800;
+    color: #0F172A;
+    line-height: 1.25;
+  }
+  .qs-nowrong-text small {
+    font-weight: 600;
+    color: #64748B;
+  }
+  .qs-nowrong-toggle:has(input:checked) .qs-nowrong-text {
+    color: #065F46;
+  }
+  .qs-nowrong-toggle:has(input:checked) .qs-nowrong-text small {
+    color: #047857;
+  }
+
+  .child-name-box {
+    margin-top: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .child-name-preview {
+    font-size: 12px;
+    font-weight: 700;
+    color: #2563EB;
+    background: #EFF6FF;
+    border: 1px dashed #93C5FD;
+    border-radius: 9px;
+    padding: 6px 10px;
+    line-height: 1.35;
+  }
