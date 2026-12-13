@@ -15,7 +15,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="styles.css?v=10.3">
+  <link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body class="device-phone">
   <div class="bg-stage" id="bgStage" data-preset="forest" aria-hidden="true">
@@ -92,6 +92,7 @@
         </div>
 
         <button type="submit" class="auth-submit-btn" id="btnLoginSubmit">🔓 ĐĂNG NHẬP</button>
+        <button type="button" class="auth-guest-btn" id="btnGuestDemo">👀 Dùng thử miễn phí (Không cần tài khoản)</button>
       </form>
 
       <div class="auth-notice">
@@ -136,6 +137,7 @@
       <div class="mode-switch" role="tablist">
         <button type="button" class="mode-btn active" id="btnModeLearn" role="tab">🎲 Học</button>
         <button type="button" class="mode-btn" id="btnModeQuiz" role="tab">🎯 Đố bé</button>
+        <button type="button" class="mode-btn" id="btnModeMemory" role="tab">🃏 Lật thẻ</button>
         <button type="button" class="mode-btn" id="btnModeSlide" role="tab">📺 Chiếu</button>
       </div>
 
@@ -148,6 +150,7 @@
           <span>🏅</span><span id="badgeEarnedCount">0</span>
         </button>
 
+        <span class="offline-pill" id="offlineBadge" style="display:none;" title="Đang chạy bằng dữ liệu đã lưu trên máy">✈️ Offline</span>
         <span class="daily-time-pill" id="dailyTimePill" style="display:none;" title="Thời gian chơi còn lại hôm nay">⏱️ 30p</span>
 
         <button type="button" class="tool-btn icon-only" id="btnOpenSettings" title="Cài đặt &amp; Tiến độ">⚙️</button>
@@ -174,6 +177,13 @@
       </button>
       <button type="button" class="tool-btn icon-only" id="btnPause" style="display:none;" title="Tạm dừng / Tiếp tục loa hỏi">
         <span id="pauseBtnIcon">⏸️</span>
+      </button>
+
+      <button type="button" class="tool-btn grow btn-setup-mem" id="btnOpenMemorySetup" style="display:none;" title="Chọn chủ đề &amp; độ khó lật thẻ">
+        <span>🃏</span><span>Chọn bài</span>
+      </button>
+      <button type="button" class="tool-btn icon-only-xs" id="btnMemoryRestart" style="display:none;" title="Chơi lại ván mới">
+        <span>🔄</span><span class="hide-xs">Ván mới</span>
       </button>
 
       <button type="button" class="tool-btn icon-only-xs btn-kid-lock" id="btnKidLock" title="Khóa màn hình cho bé chơi (ẩn hết nút phụ)">
@@ -218,7 +228,10 @@
         <div class="stage-card habitat-forest" id="stageCard" role="button" tabindex="0" aria-label="Chạm vào hình để nghe tiếng">
           <div class="card-header">
             <span class="card-badge" id="cardBadge">Nhóm</span>
-            <span class="sound-hint" id="soundHint">🔊 Nghe tiếng</span>
+            <div class="card-header-right">
+              <button type="button" class="fav-heart-btn" id="btnFavToggle" title="Thả tim thêm vào Bé thích nhất" aria-label="Thả tim yêu thích">🤍</button>
+              <span class="sound-hint" id="soundHint">🔊 Nghe tiếng</span>
+            </div>
           </div>
           <div class="item-visual" id="itemVisual"></div>
         </div>
@@ -277,6 +290,11 @@
         <button type="button" class="mistake-toggle-btn" id="btnMistakeMode" style="display:none;">🔁 Ôn hay nhầm</button>
       </div>
 
+      <div class="quiz-round-bar" id="quizRoundBar" style="display:none;">
+        <span class="quiz-round-label" id="quizRoundText">🏆 Vòng thưởng: 0 / 5</span>
+        <div class="quiz-round-track"><div class="quiz-round-fill" id="quizRoundFill" style="width:0%"></div></div>
+      </div>
+
       <section class="prompt-bar">
         <button type="button" class="prompt-card" id="btnPrompt" aria-label="Nghe lại câu hỏi">
           <span class="speaker-bubble" aria-hidden="true">
@@ -299,7 +317,25 @@
     </main>
   </section>
 
-  <!-- Nút mở khóa góc trên bên phải khi bật Khóa Bé Chơi ở chế độ Học & Đố bé -->
+  <!-- CHẾ ĐỘ 4: MINI-GAME LẬT HÌNH TÌM CẶP (2x2 / 2x3 / 3x4) -->
+  <section class="view-panel" id="memoryView">
+    <main class="memory-main">
+      <div class="memory-top-bar">
+        <button type="button" class="quiz-summary-btn" id="btnMemorySummaryStrip" title="Bấm để đổi chủ đề hoặc độ khó">
+          <span id="memorySummaryText">🃏 Lật hình tìm cặp · 2×3 (3 cặp)</span>
+        </button>
+        <div class="memory-stats-right">
+          <span class="memory-pair-pill" id="memoryPairsPill">🧩 0 / 3</span>
+          <div class="star-badge memory-star-pill" id="memoryStarBadge" title="Tổng sao tích lũy">⭐ <span id="memoryScoreVal">0</span></div>
+        </div>
+      </div>
+      <div class="memory-board-wrap">
+        <div class="memory-grid" id="memoryGrid" data-pairs="3"></div>
+      </div>
+    </main>
+  </section>
+
+  <!-- Nút mở khóa góc trên bên phải khi bật Khóa Bé Chơi ở chế độ Học, Đố bé & Lật thẻ -->
   <div class="kid-unlock-anchor" id="kidUnlockAnchor">
     <span class="slide-unlock-hint" id="kidUnlockHint">Giữ 1,5s để mở</span>
     <button type="button" class="slide-unlock-btn" id="btnKidUnlock" title="Nhấn giữ 1,5 giây để mở khóa màn hình" aria-label="Nhấn giữ 1,5 giây để mở khóa màn hình">
@@ -337,11 +373,25 @@
         </div>
       </div>
 
-      <div class="qs-nowrong-row">
+      <div class="qs-goal-row">
+        <span class="qs-goal-lbl">🏆 Vòng chơi:</span>
+        <div class="qs-seg" id="qsGoalSeg">
+          <button type="button" class="qs-seg-btn active" data-val="0">♾️ Liên tục</button>
+          <button type="button" class="qs-seg-btn" data-val="5">5 câu</button>
+          <button type="button" class="qs-seg-btn" data-val="10">10 câu</button>
+        </div>
+      </div>
+
+      <div class="qs-toggles-grid">
         <label class="qs-nowrong-toggle" for="qsNoWrongCheck">
           <input type="checkbox" id="qsNoWrongCheck">
           <span class="qs-nowrong-switch" aria-hidden="true"></span>
-          <span class="qs-nowrong-text">🛡️ Không cho chọn nhầm <small>(bấm sai sẽ không phản hồi)</small></span>
+          <span class="qs-nowrong-text">🛡️ Không cho chọn nhầm <small>(bấm sai không phản hồi)</small></span>
+        </label>
+        <label class="qs-nowrong-toggle" for="qsAudioOnlyCheck">
+          <input type="checkbox" id="qsAudioOnlyCheck">
+          <span class="qs-nowrong-switch" aria-hidden="true"></span>
+          <span class="qs-nowrong-text">👂 Ẩn chữ câu hỏi <small>(chỉ nghe loa chọn hình)</small></span>
         </label>
       </div>
 
@@ -477,7 +527,10 @@
         <h4>⭐ Thành tích, Huy hiệu &amp; Hình bé hay nhầm</h4>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
           <span style="font-size:13px; font-weight:700; color:#0F172A;" id="setProgressStats">⭐ 0 sao | Đúng: 0 | Sai: 0</span>
-          <button type="button" class="adm-btn adm-btn-outline adm-btn-sm" id="btnSetViewBadges">🏅 Xem Huy hiệu</button>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="adm-btn adm-btn-outline adm-btn-sm" id="btnSetViewBadges">🏅 Huy hiệu</button>
+            <button type="button" class="adm-btn adm-btn-warning adm-btn-sm" id="btnOpenAwardFromSettings">🏆 Bảng vàng</button>
+          </div>
         </div>
         <div class="mistake-list" id="setMistakeList"></div>
       </div>
@@ -746,7 +799,10 @@
   <div class="sheet-box" style="max-width:740px;">
     <div class="sheet-head compact-head" style="background:linear-gradient(90deg,#FEF9C3,#FDE68A);">
       <span class="sheet-title" style="color:#92400E;">🏅 Bộ Sưu Tập Huy Hiệu Của Bé</span>
-      <button type="button" class="close-btn" id="btnCloseBadges">✕</button>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <button type="button" class="adm-btn adm-btn-warning adm-btn-sm" id="btnOpenAwardFromBadges">🏆 Lưu Bảng vàng</button>
+        <button type="button" class="close-btn" id="btnCloseBadges">✕</button>
+      </div>
     </div>
     <div class="badges-summary-bar" id="badgesSummaryBar">⭐ Bé đang có 0 ngôi sao · Đã mở khóa 0 / 8 huy hiệu</div>
     <div class="badges-grid" id="badgesGrid"></div>
@@ -1323,10 +1379,94 @@
 </div>
 
 
+
+<!-- ==================== V11 MODALS: LẬT THẺ, CHIẾN THẮNG, BẢNG VÀNG, BÀN GIAO ADMIN ==================== -->
+<div class="modal-backdrop" id="memorySetupModal" role="dialog" aria-modal="true">
+  <div class="sheet-box quiz-setup-sheet">
+    <div class="sheet-head compact-head">
+      <span class="sheet-title">🃏 Chọn Bài Lật Hình Tìm Cặp</span>
+      <button type="button" class="close-btn" id="btnCloseMemorySetup">✕</button>
+    </div>
+    <div class="quiz-setup-controls compact-controls">
+      <div class="qs-goal-row">
+        <span class="qs-goal-lbl">🧩 Độ khó:</span>
+        <div class="qs-seg" id="msPairsSeg">
+          <button type="button" class="qs-seg-btn" data-val="2">2×2 (2 cặp)</button>
+          <button type="button" class="qs-seg-btn active" data-val="3">2×3 (3 cặp)</button>
+          <button type="button" class="qs-seg-btn" data-val="6">3×4 (6 cặp)</button>
+        </div>
+      </div>
+      <input type="text" id="msSearchInput" class="qs-search-input compact-input" placeholder="🔍 Tìm chủ đề hoặc nhóm con...">
+      <div class="qs-quick-bar compact-quick">
+        <button type="button" class="qs-quick-btn" id="btnMsSelectAll">☑️ Hết</button>
+        <button type="button" class="qs-quick-btn" id="btnMsClearAll">⬜ Bỏ</button>
+      </div>
+    </div>
+    <div class="qs-tree-body" id="msTreeBody"></div>
+    <div class="qs-footer compact-footer">
+      <button type="button" class="qs-start-btn" id="btnStartMemoryFromSetup">▶ BẮT ĐẦU LẬT THẺ</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="roundVictoryModal" role="dialog" aria-modal="true" style="z-index:1060;">
+  <div class="sheet-box victory-sheet">
+    <div class="victory-trophy" id="victoryEmoji">🏆</div>
+    <h2 class="victory-title" id="victoryTitle">Hoan hô bé xuất sắc!</h2>
+    <p class="victory-desc" id="victoryDesc">Bé vừa hoàn thành trọn vẹn vòng chơi và nhận thêm sao thưởng!</p>
+    <div class="victory-stars-box" id="victoryStarsPill">⭐ +2 sao thưởng</div>
+    <div class="victory-actions">
+      <button type="button" class="qs-start-btn" id="btnVictoryPlayAgain">▶ Chơi vòng mới ngay</button>
+      <button type="button" class="adm-btn adm-btn-warning" style="height:44px;font-size:14px;width:100%;justify-content:center;" id="btnVictoryOpenAward">🏆 Xem &amp; Lưu Bảng vàng</button>
+      <button type="button" class="adm-btn adm-btn-outline" style="height:40px;font-size:13px;width:100%;justify-content:center;" id="btnVictoryClose">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="awardCardModal" role="dialog" aria-modal="true" style="z-index:1080;">
+  <div class="sheet-box" style="max-width:500px;">
+    <div class="sheet-head compact-head" style="background:linear-gradient(90deg,#FEF3C7,#FDE68A);">
+      <span class="sheet-title" style="color:#92400E;">🏆 Bảng Vàng Khen Thưởng Của Bé</span>
+      <button type="button" class="close-btn" id="btnCloseAwardCard">✕</button>
+    </div>
+    <div class="sheet-body" style="align-items:center; gap:10px;">
+      <div class="award-name-row">
+        <input type="text" id="awardChildNameInput" class="adm-input" style="flex:1;" autocomplete="off" placeholder="Tên hiển thị trên Bảng vàng (VD: Bé Vừng)...">
+        <button type="button" class="adm-btn adm-btn-outline adm-btn-sm" id="btnAwardRedraw">✨ Cập nhật</button>
+      </div>
+      <div class="award-canvas-wrap">
+        <canvas id="awardCanvas" width="1080" height="1350"></canvas>
+      </div>
+      <div style="display:flex; gap:8px; width:100%; flex-wrap:wrap;">
+        <button type="button" class="qs-start-btn" style="flex:1;" id="btnAwardDownload">📥 Lưu ảnh PNG (Khoe Zalo/FB)</button>
+        <button type="button" class="adm-btn adm-btn-primary" style="height:46px; padding:0 16px; display:none;" id="btnAwardShare">📤 Chia sẻ</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="admHandoverModal" role="dialog" aria-modal="true" style="z-index:1120;">
+  <div class="sheet-box narrow">
+    <div class="sheet-head">
+      <span class="sheet-title">📋 Tin Nhắn Bàn Giao Tài Khoản (Zalo)</span>
+      <button type="button" class="close-btn" id="btnCloseAdmHandover">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div style="font-size:12px; color:#475569; font-weight:700;">Bạn có thể chỉnh sửa nhanh nếu cần rồi bấm Copy gửi thẳng cho phụ huynh qua Zalo:</div>
+      <textarea class="adm-textarea" id="admHandoverText" rows="12" style="font-size:13px; line-height:1.5;"></textarea>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="adm-btn adm-btn-outline" id="btnAdmHandoverClose2">Đóng</button>
+        <button type="button" class="adm-btn adm-btn-primary" id="btnAdmHandoverCopy">📋 Sao chép tin nhắn</button>
+      </div>
+    </div>
+  </div>
+</div>
+
   <script src="config.js?v=10"></script>
-  <script src="api-bridge.js?v=10"></script>
-  <script src="app.js?v=10.3"></script>
-  <script src="tv-features.js?v=10.1"></script>
-  <script src="admin.js?v=10.2"></script>
+  <script src="api-bridge.js?v=11"></script>
+  <script src="app.js?v=11"></script>
+  <script src="tv-features.js?v=11"></script>
+  <script src="memory-award.js?v=11"></script>
+  <script src="admin.js?v=11"></script>
 </body>
 </html>

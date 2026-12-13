@@ -390,6 +390,10 @@ window.HLFeatures = (function() {
   function openParentTimeModal() {
     var S = getS();
     if (!S.user) return;
+    if (S.isGuest || S.user.role === 'guest') {
+      getApp().showToast('👀 Chế độ Dùng thử không lưu giới hạn giờ. Hãy đăng nhập tài khoản chính thức!');
+      return;
+    }
     $('ptDailyMinutes').value = S.user.dailyLimitMinutes || 0;
     var hasBed = !!(S.user.bedtimeRange && /^\d{2}:\d{2}-\d{2}:\d{2}$/.test(S.user.bedtimeRange));
     $('ptBedtimeEnabled').checked = hasBed;
@@ -437,6 +441,22 @@ window.HLFeatures = (function() {
     var grid = $('tvTopicsGrid');
     grid.innerHTML = '';
     var visTopics = app.getActiveVisibleTopics();
+    var favItems = app.getFavoriteItems ? app.getFavoriteItems() : [];
+    if (favItems.length > 0) {
+      var favCard = document.createElement('button');
+      favCard.type = 'button';
+      favCard.className = 'tv-card tv-focusable';
+      favCard.style.setProperty('--tp-color', '#E11D48');
+      favCard.style.setProperty('--tp-top', '#FFF1F2');
+      favCard.style.setProperty('--tp-bot', '#FFE4E6');
+      favCard.innerHTML =
+        '<span class="tv-card-icon">❤️</span>' +
+        '<span class="tv-card-title">Bé thích nhất</span>' +
+        '<span class="tv-card-sub">Bộ sưu tập thả tim</span>' +
+        '<span class="tv-card-pill" style="background:#E11D48;">' + favItems.length + ' thẻ</span>';
+      favCard.onclick = function() { startSlideWithItems(favItems, null); };
+      grid.appendChild(favCard);
+    }
 
     visTopics.forEach(function(t) {
       var itemsCnt = t.totalItemsCount || S.items.filter(function(x) { return x.topicId === t.id; }).length;
@@ -622,7 +642,7 @@ window.HLFeatures = (function() {
     var app = getApp(), S = getS();
     var kw = $('ssSearchInput') ? $('ssSearchInput').value : '';
     app.renderAccordionTopicTree($('ssTreeBody'), S.slideSelectedGroupIds, S.slideExpandedTopics, kw, renderSlideSetupTree);
-    var items = S.items.filter(function(it) { return S.slideSelectedGroupIds.has(it.groupId); });
+    var items = app.getItemsForSelectedGroups(S.slideSelectedGroupIds);
     var btn = $('btnStartSlide');
     btn.disabled = items.length < 1;
     btn.textContent = items.length > 0
@@ -1156,8 +1176,8 @@ window.HLFeatures = (function() {
     };
     $('btnSsClearAll').onclick = function() { getS().slideSelectedGroupIds.clear(); renderSlideSetupTree(); };
     $('btnStartSlide').onclick = function() {
-      var S = getS();
-      var raw = S.items.filter(function(it) { return S.slideSelectedGroupIds.has(it.groupId); });
+      var app = getApp(), S = getS();
+      var raw = app.getItemsForSelectedGroups(S.slideSelectedGroupIds);
       startSlideWithItems(raw, null);
     };
 

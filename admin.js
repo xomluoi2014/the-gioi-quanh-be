@@ -11,7 +11,8 @@ window.HLAdmin = (function() {
     itemPage: 1,
     itemPerPage: 20,
     svgTouched: false,
-    badgeSvgTouched: false
+    badgeSvgTouched: false,
+    recentPasswords: {}
   };
 
   var COLOR_LIST = [
@@ -135,6 +136,53 @@ window.HLAdmin = (function() {
       .apiAdminListUsers(app.state.auth);
   }
 
+  function buildHandoverMessage(u, explicitPassword) {
+    var appS = window.HLApp.state;
+    var appTitle = (appS.config && appS.config.APP_TITLE) ? appS.config.APP_TITLE : 'Thế Giới Quanh Bé — Học & Đố Vui';
+    var webUrl = (location.origin && location.origin.indexOf('http') === 0)
+      ? (location.origin + location.pathname)
+      : 'https://xomluoi2014.github.io/the-gioi-quanh-be/';
+
+    var passStr = explicitPassword || admState.recentPasswords[u.username] || '(như mật khẩu đã cấp)';
+    var expStr = 'Vĩnh viễn';
+    if (u.role !== 'admin' && u.expiresAt) {
+      var ep = String(u.expiresAt).split('-');
+      expStr = ep.length === 3 ? (ep[2] + '/' + ep[1] + '/' + ep[0]) : u.expiresAt;
+    }
+
+    var vipStr = 'Các chủ đề cơ bản (FREE)';
+    if (u.role === 'admin' || String(u.unlockedTopics || '').toUpperCase() === 'ALL') {
+      vipStr = '⭐ FULL VIP (Tất cả chủ đề)';
+    } else if (u.unlockedTopics) {
+      var tMap = {};
+      (appS.topics || []).forEach(function(t) { tMap[t.id] = t.nameVN; });
+      var names = String(u.unlockedTopics).split(',').map(function(x) { return tMap[x.trim()] || x.trim(); }).filter(Boolean);
+      if (names.length) vipStr = '🔓 ' + names.join(', ');
+    }
+
+    var lines = [
+      '🌟 THÔNG TIN TÀI KHOẢN ' + appTitle.toUpperCase(),
+      '────────────────────',
+      '🌐 Link truy cập: ' + webUrl,
+      '👤 Tên đăng nhập: ' + u.username,
+      '🔑 Mật khẩu: ' + passStr,
+      '📅 Hạn sử dụng: ' + expStr,
+      '🎁 Gói nội dung: ' + vipStr,
+      '────────────────────',
+      '📱 HƯỚNG DẪN ĐƯA RA MÀN HÌNH CHÍNH (dùng như app thật, mở 1 chạm):',
+      '• iPhone (Safari): Mở link bằng Safari → bấm nút Chia sẻ (ô vuông mũi tên lên) → chọn "Thêm vào MH chính".',
+      '• Android (Chrome): Mở link bằng Chrome → bấm dấu 3 chấm (⋮) góc trên phải → chọn "Thêm vào màn hình chính".',
+      '💡 Lưu ý: Không mở trực tiếp trong Zalo để giữ đăng nhập tự động và âm thanh mượt nhất ạ!'
+    ];
+    return lines.join('\n');
+  }
+
+  function openHandoverModal(u, explicitPassword) {
+    if (!u) return;
+    $('admHandoverText').value = buildHandoverMessage(u, explicitPassword);
+    $('admHandoverModal').classList.add('open');
+  }
+
   function renderUsersTable() {
     var tb = $('admUsersTbody');
     tb.innerHTML = '';
@@ -202,11 +250,13 @@ window.HLAdmin = (function() {
         '<td>' + devHtml + '<span style="font-size:11px;font-weight:700;">' + devTypeBadge + '</span></td>' +
         '<td><strong>⭐ ' + (u.totalStars || 0) + '</strong></td>' +
         '<td style="white-space:nowrap;display:flex;gap:4px;">' +
-          '<button type="button" class="adm-btn adm-btn-outline adm-btn-sm" data-act="edit">✏️</button>' +
+          '<button type="button" class="adm-btn adm-btn-outline adm-btn-sm" data-act="handover" title="Copy tin nhắn bàn giao Zalo">📋</button>' +
+          '<button type="button" class="adm-btn adm-btn-outline adm-btn-sm" data-act="edit" title="Sửa tài khoản">✏️</button>' +
           '<button type="button" class="adm-btn adm-btn-warning adm-btn-sm" data-act="reset" title="Gỡ khóa trình duyệt">🔓</button>' +
           '<button type="button" class="adm-btn adm-btn-danger adm-btn-sm" data-act="del">🗑️</button>' +
         '</td>';
 
+      tr.querySelector('[data-act="handover"]').onclick = function() { openHandoverModal(u, ''); };
       tr.querySelector('[data-act="edit"]').onclick = function() { openUserModal(u); };
       tr.querySelector('[data-act="reset"]').onclick = function() {
         if (!confirm('Gỡ khóa trình duyệt cho tài khoản "' + u.username + '"?')) return;
@@ -686,6 +736,22 @@ window.HLAdmin = (function() {
     $('btnAdmRefreshUsers').onclick = fetchAdminUsers;
     $('btnAdmAddUser').onclick = function() { openUserModal(null); };
     $('btnCloseAdmUserModal').onclick = function() { $('admUserModal').classList.remove('open'); };
+    $('btnCloseAdmHandover').onclick = function() { $('admHandoverModal').classList.remove('open'); };
+    $('btnAdmHandoverClose2').onclick = function() { $('admHandoverModal').classList.remove('open'); };
+    $('admHandoverModal').onclick = function(e) { if (e.target === $('admHandoverModal')) $('admHandoverModal').classList.remove('open'); };
+    $('btnAdmHandoverCopy').onclick = function() {
+      var ta = $('admHandoverText');
+      var txt = ta ? ta.value : '';
+      if (!txt) return;
+      var okToast = function() { window.HLApp.showToast('📋 Đã sao chép tin nhắn bàn giao! Dán thẳng sang Zalo nhé!'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(okToast).catch(function() {
+          ta.select(); try { document.execCommand('copy'); } catch (e) {} okToast();
+        });
+      } else {
+        ta.select(); try { document.execCommand('copy'); } catch (e) {} okToast();
+      }
+    };
     $('admUserFilterBar').addEventListener('click', function(e) {
       var b = e.target.closest('.adm-filter-pill'); if (!b) return;
       admState.userFilter = b.dataset.flt;
@@ -739,7 +805,21 @@ window.HLAdmin = (function() {
       google.script.run
         .withSuccessHandler(function(res) {
           window.HLApp.hideLoader();
-          if (res && res.ok) { $('admUserModal').classList.remove('open'); fetchAdminUsers(); window.HLApp.showToast('✅ ' + res.message); }
+          if (res && res.ok) {
+            if (payload.password) admState.recentPasswords[payload.username.toLowerCase()] = payload.password;
+            $('admUserModal').classList.remove('open');
+            fetchAdminUsers();
+            window.HLApp.showToast('✅ ' + res.message);
+            if (!payload.userId && payload.role !== 'admin') {
+              openHandoverModal({
+                username: payload.username.toLowerCase(),
+                fullName: payload.fullName,
+                role: payload.role,
+                expiresAt: payload.expiresAt,
+                unlockedTopics: payload.unlockedTopics
+              }, payload.password);
+            }
+          }
           else alert((res && res.error) || 'Lỗi lưu tài khoản!');
         })
         .withFailureHandler(function(e) { window.HLApp.hideLoader(); alert(e.message); })

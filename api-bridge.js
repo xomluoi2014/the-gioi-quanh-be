@@ -15,7 +15,7 @@
 
   window.HL_IS_EXTERNAL_HOST = true;
 
-  var API_METHODS = ["apiLogin", "apiAutoLogin", "apiSaveUserSettings", "apiSaveParentalTimeSettings", "apiVerifyParentPassword", "apiRefreshCatalog", "apiGetTopicSvgs", "apiGetSingleItemSvg", "apiSyncProgress", "apiAdminListUsers", "apiAdminSaveUser", "apiAdminResetDevice", "apiAdminDeleteUser", "apiAdminSaveTopic", "apiAdminDeleteTopic", "apiAdminSaveGroup", "apiAdminDeleteGroup", "apiAdminSaveItem", "apiAdminDeleteItem", "apiAdminBulkImportItems", "apiAdminSaveBadge", "apiAdminDeleteBadge", "apiAdminSeedDefaultBadges", "apiAdminSaveConfig", "apiAdminSeedSampleData"];
+  var API_METHODS = ["apiLogin", "apiAutoLogin", "apiGuestDemo", "apiSaveUserSettings", "apiSaveParentalTimeSettings", "apiVerifyParentPassword", "apiRefreshCatalog", "apiGetTopicSvgs", "apiGetSingleItemSvg", "apiSyncProgress", "apiAdminListUsers", "apiAdminSaveUser", "apiAdminResetDevice", "apiAdminDeleteUser", "apiAdminSaveTopic", "apiAdminDeleteTopic", "apiAdminSaveGroup", "apiAdminDeleteGroup", "apiAdminSaveItem", "apiAdminDeleteItem", "apiAdminBulkImportItems", "apiAdminSaveBadge", "apiAdminDeleteBadge", "apiAdminSeedDefaultBadges", "apiAdminSaveConfig", "apiAdminSeedSampleData"];
 
   function getValidApiUrl() {
     var url = String(window.HL_API_URL || '').trim();
