@@ -2693,3 +2693,126 @@
     background: #FFFDF7;
   }
   #awardCanvas { width: 100%; height: 100%; display: block; }
+
+  /* ==================== V11.1: COMPACT COLLAPSIBLE MODE SWITCHER (ZERO OVERFLOW ON MOBILE) ==================== */
+  .mode-switch-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    z-index: 55;
+  }
+
+  .mode-mobile-trigger {
+    display: none;
+    height: 34px;
+    padding: 0 11px 0 10px;
+    border-radius: 12px;
+    border: 1.8px solid var(--topic-primary-dark);
+    background: var(--topic-primary);
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 2.5px 0 var(--topic-primary-dark), 0 4px 10px rgba(15, 23, 42, 0.14);
+    transition: transform 0.1s ease, box-shadow 0.1s ease;
+  }
+  .mode-mobile-trigger:active {
+    transform: translateY(1.5px);
+    box-shadow: 0 1px 0 var(--topic-primary-dark);
+  }
+  .mode-mobile-trigger .mmt-icon { font-size: 15px; line-height: 1; }
+  .mode-mobile-trigger .mmt-caret {
+    font-size: 11px;
+    opacity: 0.92;
+    margin-left: 1px;
+    transition: transform 0.18s ease;
+  }
+  .mode-switch-wrap.open .mode-mobile-trigger .mmt-caret {
+    transform: rotate(180deg);
+  }
+
+  /* Điện thoại màn hình dọc (< 680px): gom 4 chế độ vào đúng 1 nút gọn + bảng xổ 2x2 thoáng đẹp */
+  @media (max-width: 679px) {
+    body:not(.css-landscape) .mode-mobile-trigger {
+      display: inline-flex;
+    }
+    body:not(.css-landscape) .mode-switch-wrap .mode-switch {
+      display: none;
+      position: absolute;
+      top: calc(100% + 7px);
+      left: 0;
+      width: min(264px, calc(100vw - 24px));
+      padding: 8px;
+      border-radius: 18px;
+      border: 2px solid #CBD5E1;
+      background: rgba(255, 255, 255, 0.98);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 16px 36px rgba(15, 23, 42, 0.24), 0 4px 10px rgba(15, 23, 42, 0.08);
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+      z-index: 60;
+      animation: modeMenuPop 0.16s cubic-bezier(0.34, 1.4, 0.64, 1);
+    }
+    body:not(.css-landscape) .mode-switch-wrap.open .mode-switch {
+      display: grid;
+    }
+    body:not(.css-landscape) .mode-switch-wrap .mode-btn {
+      width: 100%;
+      height: 46px;
+      padding: 0 8px;
+      border-radius: 13px;
+      border: 1.5px solid #E2E8F0;
+      background: #F8FAFC;
+      color: #1E293B;
+      font-size: 13.5px;
+      font-weight: 800;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 2px 0 #E2E8F0;
+    }
+    body:not(.css-landscape) .mode-switch-wrap .mode-btn .mb-ic {
+      font-size: 17px;
+      line-height: 1;
+    }
+    body:not(.css-landscape) .mode-switch-wrap .mode-btn.active {
+      background: var(--topic-primary);
+      border-color: var(--topic-primary-dark);
+      color: #FFFFFF;
+      box-shadow: 0 2.5px 0 var(--topic-primary-dark);
+    }
+    body:not(.css-landscape) .topbar-right-1 {
+      gap: 4px;
+      flex-shrink: 1;
+      justify-content: flex-end;
+    }
+    body:not(.css-landscape) .tool-btn.btn-lang {
+      padding: 0 7px;
+    }
+    body:not(.css-landscape) .tool-btn.btn-badges-top {
+      padding: 0 7px;
+    }
+  }
+
+  /* Màn hình điện thoại cực nhỏ (<= 360px): tinh chỉnh thêm nhẹ để 0% bị tràn */
+  @media (max-width: 360px) {
+    body:not(.css-landscape) .mode-mobile-trigger {
+      padding: 0 8px;
+      font-size: 12px;
+      gap: 4px;
+    }
+    body:not(.css-landscape) .tool-btn.icon-only,
+    body:not(.css-landscape) .tool-btn.icon-only-xs {
+      width: 32px;
+      flex: 0 0 32px;
+    }
+  }
+
+  @keyframes modeMenuPop {
+    0% { opacity: 0; transform: translateY(-6px) scale(0.95); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }

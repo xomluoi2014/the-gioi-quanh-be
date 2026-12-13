@@ -577,6 +577,7 @@ window.HLMemoryAward = (function() {
     if ($('btnModeMemory')) {
       $('btnModeMemory').onclick = function() {
         var app = getApp(), S = getS();
+        if (app.closeModeDropdown) app.closeModeDropdown();
         app.unlockAudio();
         if (S.mode !== 'memory') app.switchMode('memory', true);
         else openMemorySetupModal();
@@ -688,6 +689,18 @@ window.HLMemoryAward = (function() {
     onLeaveMemoryMode: function() {
       clearMemoryTimers();
       $('memorySetupModal').classList.remove('open');
+    },
+    refreshCardLabels: function() {
+      var S = getS();
+      var grid = $('memoryGrid');
+      if (!grid || !M.cards || !M.cards.length) return;
+      M.cards.forEach(function(cardObj, idx) {
+        var btn = grid.querySelector('[data-idx="' + idx + '"]');
+        var lbl = btn ? btn.querySelector('.mem-label') : null;
+        if (lbl && cardObj && cardObj.item) {
+          lbl.textContent = (S.learnLang === 'en' && cardObj.item.nameEN) ? cardObj.item.nameEN : cardObj.item.nameVN;
+        }
+      });
     },
     syncStarDisplay: function() {
       var S = getS();

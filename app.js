@@ -2920,7 +2920,7 @@ window.HLApp = (function() {
 
   function syncLangButtonUI() {
     var lbl = $('langCycleLabel');
-    if (S.mode === 'learn') {
+    if (S.mode === 'learn' || S.mode === 'memory') {
       lbl.innerHTML = S.learnLang === 'vi'
         ? (FLAG_VN + '<span>Việt</span>')
         : (S.learnLang === 'en'
@@ -2941,7 +2941,27 @@ window.HLApp = (function() {
     document.body.classList.toggle('device-phone', !isIpad && !isTv);
   }
 
+  function closeModeDropdown() {
+    var wrap = $('modeSwitchWrap');
+    var btn = $('btnModeDropdown');
+    if (wrap) wrap.classList.remove('open');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+
+  function syncModeDropdownUI(mode) {
+    var meta = {
+      learn: { ic: '🎲', lbl: 'Học' },
+      quiz: { ic: '🎯', lbl: 'Đố bé' },
+      memory: { ic: '🃏', lbl: 'Lật thẻ' },
+      slide: { ic: '📺', lbl: 'Chiếu' }
+    }[mode] || { ic: '🎲', lbl: 'Học' };
+    if ($('modeDropIcon')) $('modeDropIcon').textContent = meta.ic;
+    if ($('modeDropLabel')) $('modeDropLabel').textContent = meta.lbl;
+  }
+
   function switchMode(mode, triggeredByUser) {
+    closeModeDropdown();
+    syncModeDropdownUI(mode);
     clearQuizTimers();
     stopAllSpeech();
     if (S.mode === 'memory' && mode !== 'memory' && window.HLMemoryAward) {
@@ -3097,6 +3117,7 @@ window.HLApp = (function() {
     syncFullscreenShield();
 
     if (S.kidLocked) {
+      closeModeDropdown();
       // Đóng mọi bảng nổi nếu đang mở để giao diện sạch hoàn toàn cho bé
       ['topicPickerModal', 'groupPickerModal', 'catalogModal', 'quizSetupModal', 'memorySetupModal', 'settingsModal'].forEach(function(id) {
         var el = $(id);
@@ -3640,26 +3661,53 @@ window.HLApp = (function() {
     $('btnPickIpad').onclick = function() { saveChosenDeviceFirstTime('ipad'); };
     $('btnPickTv').onclick = function() { saveChosenDeviceFirstTime('tv'); };
 
-    // Topbar
-    $('btnModeLearn').onclick = function() { if (S.mode !== 'learn') switchMode('learn', true); };
+    // Topbar & Compact Mobile Mode Dropdown
+    if ($('btnModeDropdown') && $('modeSwitchWrap')) {
+      $('btnModeDropdown').onclick = function(e) {
+        e.stopPropagation();
+        unlockAudio();
+        var wrap = $('modeSwitchWrap');
+        var willOpen = !wrap.classList.contains('open');
+        wrap.classList.toggle('open', willOpen);
+        $('btnModeDropdown').setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      };
+      document.addEventListener('pointerdown', function(e) {
+        var wrap = $('modeSwitchWrap');
+        if (wrap && wrap.classList.contains('open') && !wrap.contains(e.target)) {
+          closeModeDropdown();
+        }
+      });
+      document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closeModeDropdown();
+      });
+    }
+
+    $('btnModeLearn').onclick = function() {
+      closeModeDropdown();
+      if (S.mode !== 'learn') switchMode('learn', true);
+    };
     $('btnModeQuiz').onclick = function() {
+      closeModeDropdown();
       if (S.mode !== 'quiz') switchMode('quiz', true);
       else openQuizSetupModal();
     };
     $('btnModeSlide').onclick = function() {
+      closeModeDropdown();
       unlockAudio();
       if (window.HLFeatures) window.HLFeatures.openSlideSetupModal();
     };
 
     $('btnLangCycle').onclick = function() {
       unlockAudio();
-      if (S.mode === 'learn') {
+      if (S.mode === 'learn' || S.mode === 'memory') {
         S.learnLang = S.learnLang === 'both' ? 'vi' : (S.learnLang === 'vi' ? 'en' : 'both');
         saveLocalLangPrefs(true);
         syncLangButtonUI();
-        if (S.currentItem) {
+        if (S.mode === 'learn' && S.currentItem) {
           updateLearnTextLabels(S.currentItem);
           speakItemByLangMode(S.currentItem, S.learnLang);
+        } else if (S.mode === 'memory' && window.HLMemoryAward && window.HLMemoryAward.refreshCardLabels) {
+          window.HLMemoryAward.refreshCardLabels();
         }
         showToast(S.learnLang === 'both' ? '🌐 Chế độ Song ngữ (Việt → Anh)' : (S.learnLang === 'en' ? '🗣️ Chỉ đọc Tiếng Anh' : '🗣️ Chỉ đọc Tiếng Việt'));
       } else {
@@ -4155,7 +4203,7 @@ window.HLApp = (function() {
 
     // Đăng ký PWA Service Worker (chỉ trên GitHub Pages / tên miền ngoài) để mở tức thì 0,3s & chạy Offline thực thụ!
     if (window.HL_IS_EXTERNAL_HOST && 'serviceWorker' in navigator) {
-      try { navigator.serviceWorker.register('./sw.js?v=11').catch(function() {}); } catch (e) {}
+      try { navigator.serviceWorker.register('./sw.js?v=11.1').catch(function() {}); } catch (e) {}
     }
 
     window.addEventListener('online', function() {
@@ -4370,6 +4418,7 @@ window.HLApp = (function() {
     ensureTopicSvgsLoaded: ensureTopicSvgsLoaded,
     ensureTopicsSvgsLoaded: ensureTopicsSvgsLoaded,
     switchMode: switchMode,
+    closeModeDropdown: closeModeDropdown,
     speakQueue: speakQueue,
     playGentleOops: playGentleOops,
     recordProgressEvent: recordProgressEvent,

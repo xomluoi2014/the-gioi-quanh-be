@@ -15,7 +15,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="styles.css?v=11">
+  <link rel="stylesheet" href="styles.css?v=11.1">
 </head>
 <body class="device-phone">
   <div class="bg-stage" id="bgStage" data-preset="forest" aria-hidden="true">
@@ -134,11 +134,18 @@
   <div class="app" id="appRoot" style="display:none;">
   <header class="topbar">
     <div class="topbar-row topbar-row-1">
-      <div class="mode-switch" role="tablist">
-        <button type="button" class="mode-btn active" id="btnModeLearn" role="tab">🎲 Học</button>
-        <button type="button" class="mode-btn" id="btnModeQuiz" role="tab">🎯 Đố bé</button>
-        <button type="button" class="mode-btn" id="btnModeMemory" role="tab">🃏 Lật thẻ</button>
-        <button type="button" class="mode-btn" id="btnModeSlide" role="tab">📺 Chiếu</button>
+      <div class="mode-switch-wrap" id="modeSwitchWrap">
+        <button type="button" class="mode-mobile-trigger" id="btnModeDropdown" aria-haspopup="true" aria-expanded="false" title="Đổi chế độ chơi">
+          <span class="mmt-icon" id="modeDropIcon">🎲</span>
+          <span class="mmt-label" id="modeDropLabel">Học</span>
+          <span class="mmt-caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="mode-switch" id="modeSwitchMenu" role="tablist">
+          <button type="button" class="mode-btn active" id="btnModeLearn" role="tab"><span class="mb-ic">🎲</span><span class="mb-tx">Học</span></button>
+          <button type="button" class="mode-btn" id="btnModeQuiz" role="tab"><span class="mb-ic">🎯</span><span class="mb-tx">Đố bé</span></button>
+          <button type="button" class="mode-btn" id="btnModeMemory" role="tab"><span class="mb-ic">🃏</span><span class="mb-tx">Lật thẻ</span></button>
+          <button type="button" class="mode-btn" id="btnModeSlide" role="tab"><span class="mb-ic">📺</span><span class="mb-tx">Chiếu</span></button>
+        </div>
       </div>
 
       <div class="topbar-right-1">
@@ -150,11 +157,11 @@
           <span>🏅</span><span id="badgeEarnedCount">0</span>
         </button>
 
-        <span class="offline-pill" id="offlineBadge" style="display:none;" title="Đang chạy bằng dữ liệu đã lưu trên máy">✈️ Offline</span>
+        <span class="offline-pill" id="offlineBadge" style="display:none;" title="Đang chạy bằng dữ liệu đã lưu trên máy">✈️<span class="hide-xs"> Offline</span></span>
         <span class="daily-time-pill" id="dailyTimePill" style="display:none;" title="Thời gian chơi còn lại hôm nay">⏱️ 30p</span>
 
         <button type="button" class="tool-btn icon-only" id="btnOpenSettings" title="Cài đặt &amp; Tiến độ">⚙️</button>
-        <button type="button" class="tool-btn btn-admin-open" id="btnOpenAdmin" style="display:none;" title="Mở trang Quản trị">🛠️ <span>Admin</span></button>
+        <button type="button" class="tool-btn icon-only-xs btn-admin-open" id="btnOpenAdmin" style="display:none;" title="Mở trang Quản trị"><span>🛠️</span><span class="hide-xs">Admin</span></button>
       </div>
     </div>
 
@@ -1464,9 +1471,9 @@
 
   <script src="config.js?v=10"></script>
   <script src="api-bridge.js?v=11"></script>
-  <script src="app.js?v=11"></script>
+  <script src="app.js?v=11.1"></script>
   <script src="tv-features.js?v=11"></script>
-  <script src="memory-award.js?v=11"></script>
+  <script src="memory-award.js?v=11.1"></script>
   <script src="admin.js?v=11"></script>
 </body>
 </html>
