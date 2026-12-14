@@ -5,16 +5,17 @@
  * - Không bao giờ can thiệp vào API POST (Google Apps Script) hay âm thanh TTS
  * ============================================================================
  */
-var CACHE_NAME = 'hl-pwa-shell-v11-1';
+var CACHE_NAME = 'hl-pwa-shell-v12';
 var CORE_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=11.1',
+  './styles.css?v=12',
   './config.js?v=10',
   './api-bridge.js?v=11',
-  './app.js?v=11.1',
-  './tv-features.js?v=11',
-  './memory-award.js?v=11.1',
+  './app.js?v=12',
+  './tv-features.js?v=12',
+  './memory-award.js?v=12',
+  './seek-game.js?v=12',
   './admin.js?v=11',
   './manifest.json',
   './icon.svg'

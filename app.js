@@ -12,6 +12,7 @@ window.HLApp = (function() {
   var LS_CHILD_PREFS_KEY = 'hl_gas_child_prefs_v1';
   var LS_QUIZ_PREFS_KEY = 'hl_gas_quiz_prefs_v1';
   var LS_FAVS_KEY = 'hl_gas_favs_v1';
+  var LS_BRIDGE_PREFS_KEY = 'hl_gas_bridge_prefs_v1';
   var FAV_TOPIC_ID = '__FAV__';
   var FAV_GROUP_ID = '__FAV_GRP__';
   var FLAG_VN = '<svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#DA251D"/><polygon points="15,4 16.6,8.8 21.6,8.8 17.5,11.8 19.1,16.6 15,13.6 10.9,16.6 12.5,11.8 8.4,8.8 13.4,8.8" fill="#FFFF00"/></svg>';
@@ -105,6 +106,10 @@ window.HLApp = (function() {
     quizAudioOnly: false,
     memorySelectedGroupIds: new Set(),
     memoryExpandedTopics: new Set(),
+    seekSelectedGroupIds: new Set(),
+    seekExpandedTopics: new Set(),
+    bridgePreset: 'en_is',
+    bridgeCustomText: '',
     callByName: false,
     childCallName: '',
     speechAttemptSeq: 0,
@@ -1151,12 +1156,73 @@ window.HLApp = (function() {
   function getItemTextVN(item) { return (item.speakVN && item.speakVN.trim()) || item.nameVN || item.nameEN || ''; }
   function getItemTextEN(item) { return (item.speakEN && item.speakEN.trim()) || item.nameEN || ''; }
 
+  var BRIDGE_PRESET_MAP = {
+    en_is: 'Tiếng Anh là',
+    read_en: 'đọc tiếng Anh là',
+    aka: 'hay còn gọi là',
+    none: ''
+  };
+
+  function getBridgePhraseByVal(preset, customTxt) {
+    var p = String(preset || 'en_is');
+    if (p === 'none') return '';
+    if (p === 'custom') {
+      var ct = String(customTxt || '').trim();
+      return ct || 'Tiếng Anh là';
+    }
+    return (p in BRIDGE_PRESET_MAP) ? BRIDGE_PRESET_MAP[p] : 'Tiếng Anh là';
+  }
+
+  function getEffectiveBilingualBridge() {
+    return getBridgePhraseByVal(S.bridgePreset, S.bridgeCustomText);
+  }
+
+  function saveBridgePrefs() {
+    if (!S.user || !S.user.userId) return;
+    try {
+      localStorage.setItem(LS_BRIDGE_PREFS_KEY + '_' + S.user.userId, JSON.stringify({
+        preset: S.bridgePreset || 'en_is',
+        customText: String(S.bridgeCustomText || '').trim()
+      }));
+    } catch (e) {}
+  }
+
+  function loadBridgePrefs() {
+    S.bridgePreset = 'en_is';
+    S.bridgeCustomText = '';
+    if (!S.user || !S.user.userId) return;
+    try {
+      var raw = localStorage.getItem(LS_BRIDGE_PREFS_KEY + '_' + S.user.userId);
+      if (raw) {
+        var obj = JSON.parse(raw);
+        if (['en_is', 'read_en', 'aka', 'none', 'custom'].indexOf(obj.preset) !== -1) {
+          S.bridgePreset = obj.preset;
+        }
+        S.bridgeCustomText = String(obj.customText || '').trim();
+      }
+    } catch (e) {}
+  }
+
+  function updateSettingsBridgePreview() {
+    var preset = getSegRowVal('setBridgePresetRow') || 'en_is';
+    var wrap = $('setBridgeCustomWrap');
+    var inp = $('setBridgeCustomInput');
+    var prev = $('setBridgePreview');
+    if (wrap) wrap.style.display = preset === 'custom' ? 'flex' : 'none';
+    if (prev) {
+      var phrase = getBridgePhraseByVal(preset, inp ? inp.value : '');
+      prev.textContent = phrase
+        ? ('🔊 Mẫu đọc: "Con sư tử, ' + phrase + '... Lion"')
+        : '🔊 Mẫu đọc: "Con sư tử... Lion" (đọc thẳng không câu nối)';
+    }
+  }
+
   function speakItemByLangMode(item, langMode, onDone) {
     if (!item) return;
     var mode = String(langMode || 'both').trim().toLowerCase();
     var vn = getItemTextVN(item);
     var en = getItemTextEN(item);
-    var bridge = (S.config.BILINGUAL_BRIDGE || 'hay còn gọi là').trim();
+    var bridge = getEffectiveBilingualBridge();
 
     if (mode === 'vi') {
       speakQueue([{ text: vn, lang: 'vi' }], onDone);
@@ -1165,8 +1231,9 @@ window.HLApp = (function() {
       else speakQueue([{ text: vn, lang: 'vi' }], onDone);
     } else {
       if (en && vn) {
+        var firstPart = bridge ? (vn + ', ' + bridge) : vn;
         speakQueue([
-          { text: vn + ', ' + bridge, lang: 'vi' },
+          { text: firstPart, lang: 'vi' },
           { text: en, lang: 'en' }
         ], onDone);
       } else if (vn) {
@@ -1408,6 +1475,27 @@ window.HLApp = (function() {
   }
 
   // Fallback chain: Image_URL -> SVG (from KHO_SVG cache) -> 3D Number -> Emoji -> ❓
+  var SVG_SCOPE_SEQ = 0;
+  function scopeSvgIds(svgStr) {
+    if (!svgStr || svgStr.indexOf('id=') === -1) return svgStr;
+    var prefix = 'hls' + (++SVG_SCOPE_SEQ) + '_';
+    var idMap = {};
+    var hasAny = false;
+    var out = svgStr.replace(/\bid=(["'])([^"']+)\1/g, function(m, q, idVal) {
+      hasAny = true;
+      idMap[idVal] = prefix + idVal;
+      return 'id=' + q + idMap[idVal] + q;
+    });
+    if (!hasAny) return svgStr;
+    out = out.replace(/url\((["']?)#([^)"']+)\1\)/g, function(m, q, idVal) {
+      return idMap[idVal] ? ('url(' + q + '#' + idMap[idVal] + q + ')') : m;
+    });
+    out = out.replace(/\b((?:xlink:)?href)=(["'])#([^"']+)\2/g, function(m, attr, q, idVal) {
+      return idMap[idVal] ? (attr + '=' + q + '#' + idMap[idVal] + q) : m;
+    });
+    return out;
+  }
+
   function renderVisualInto(container, item, lazy, fontOverrideIdx) {
     container.innerHTML = '';
 
@@ -1417,7 +1505,7 @@ window.HLApp = (function() {
       if (svgStr) {
         var wrap = document.createElement('div');
         wrap.className = 'visual-svg-wrap';
-        wrap.innerHTML = svgStr;
+        wrap.innerHTML = scopeSvgIds(svgStr);
         container.appendChild(wrap);
         return;
       }
@@ -2686,6 +2774,7 @@ window.HLApp = (function() {
     S.progress.itemStats[itemId] = st;
     $('scoreVal').textContent = String(S.progress.totalStars);
     if (window.HLMemoryAward) window.HLMemoryAward.syncStarDisplay();
+    if (window.HLSeekGame) window.HLSeekGame.syncStarDisplay();
 
     // Lưu tức thì vào localStorage (F5 không bao giờ mất sao), đồng bộ Sheets theo chu kỳ gộp 3 phút!
     markProgressDirty(true);
@@ -2702,6 +2791,7 @@ window.HLApp = (function() {
     S.progress.totalStars = prevStars + add;
     $('scoreVal').textContent = String(S.progress.totalStars);
     if (window.HLMemoryAward) window.HLMemoryAward.syncStarDisplay();
+    if (window.HLSeekGame) window.HLSeekGame.syncStarDisplay();
     markProgressDirty(true);
     if (window.HLFeatures) window.HLFeatures.checkBadgeUnlock(prevStars, S.progress.totalStars);
   }
@@ -2926,6 +3016,10 @@ window.HLApp = (function() {
         : (S.learnLang === 'en'
           ? (FLAG_GB + '<span>Anh</span>')
           : (FLAG_VN + '<span>+</span>' + FLAG_GB + '<span class="hide-xs">Song ngữ</span>'));
+    } else if (S.mode === 'seek' && window.HLSeekGame) {
+      lbl.innerHTML = window.HLSeekGame.getSeekLang() === 'en'
+        ? (FLAG_GB + '<span>Anh</span>')
+        : (FLAG_VN + '<span>Việt</span>');
     } else {
       lbl.innerHTML = S.quizLang === 'en'
         ? (FLAG_GB + '<span>Anh</span>')
@@ -2953,6 +3047,7 @@ window.HLApp = (function() {
       learn: { ic: '🎲', lbl: 'Học' },
       quiz: { ic: '🎯', lbl: 'Đố bé' },
       memory: { ic: '🃏', lbl: 'Lật thẻ' },
+      seek: { ic: '🔍', lbl: 'Tìm hình' },
       slide: { ic: '📺', lbl: 'Chiếu' }
     }[mode] || { ic: '🎲', lbl: 'Học' };
     if ($('modeDropIcon')) $('modeDropIcon').textContent = meta.ic;
@@ -2967,16 +3062,24 @@ window.HLApp = (function() {
     if (S.mode === 'memory' && mode !== 'memory' && window.HLMemoryAward) {
       window.HLMemoryAward.onLeaveMemoryMode();
     }
+    if (S.mode === 'seek' && mode !== 'seek' && window.HLSeekGame) {
+      window.HLSeekGame.onLeaveSeekMode();
+    }
+    if (window.HLMemoryAward && window.HLMemoryAward.closeRoundVictoryModal) {
+      window.HLMemoryAward.closeRoundVictoryModal();
+    }
     S.mode = mode;
 
     $('btnModeLearn').classList.toggle('active', mode === 'learn');
     $('btnModeQuiz').classList.toggle('active', mode === 'quiz');
     if ($('btnModeMemory')) $('btnModeMemory').classList.toggle('active', mode === 'memory');
+    if ($('btnModeSeek')) $('btnModeSeek').classList.toggle('active', mode === 'seek');
     $('btnModeSlide').classList.remove('active');
 
     $('learnView').classList.toggle('active', mode === 'learn');
     $('quizView').classList.toggle('active', mode === 'quiz');
     if ($('memoryView')) $('memoryView').classList.toggle('active', mode === 'memory');
+    if ($('seekView')) $('seekView').classList.toggle('active', mode === 'seek');
 
     $('btnCatalog').style.display = mode === 'learn' ? 'inline-flex' : 'none';
     $('btnWaitSpeech').style.display = mode === 'learn' ? 'inline-flex' : 'none';
@@ -2986,6 +3089,9 @@ window.HLApp = (function() {
     $('btnPause').style.display = mode === 'quiz' ? 'inline-flex' : 'none';
     if ($('btnOpenMemorySetup')) $('btnOpenMemorySetup').style.display = mode === 'memory' ? 'inline-flex' : 'none';
     if ($('btnMemoryRestart')) $('btnMemoryRestart').style.display = mode === 'memory' ? 'inline-flex' : 'none';
+    if ($('btnOpenSeekSetup')) $('btnOpenSeekSetup').style.display = mode === 'seek' ? 'inline-flex' : 'none';
+    if ($('btnSeekNextBoard')) $('btnSeekNextBoard').style.display = mode === 'seek' ? 'inline-flex' : 'none';
+    if ($('btnSeekBackTv') && mode !== 'seek') $('btnSeekBackTv').style.display = 'none';
 
     syncLangButtonUI();
     renderTopicBar();
@@ -3004,6 +3110,11 @@ window.HLApp = (function() {
       $('quizSetupModal').classList.remove('open');
       $('vipDemoBanner').style.display = 'none';
       if (window.HLMemoryAward) window.HLMemoryAward.onEnterMemoryMode(triggeredByUser);
+    } else if (mode === 'seek') {
+      if (triggeredByUser) unlockAudio();
+      $('quizSetupModal').classList.remove('open');
+      $('vipDemoBanner').style.display = 'none';
+      if (window.HLSeekGame) window.HLSeekGame.onEnterSeekMode(triggeredByUser);
     } else {
       if (triggeredByUser) unlockAudio();
       $('vipDemoBanner').style.display = 'none';
@@ -3119,7 +3230,7 @@ window.HLApp = (function() {
     if (S.kidLocked) {
       closeModeDropdown();
       // Đóng mọi bảng nổi nếu đang mở để giao diện sạch hoàn toàn cho bé
-      ['topicPickerModal', 'groupPickerModal', 'catalogModal', 'quizSetupModal', 'memorySetupModal', 'settingsModal'].forEach(function(id) {
+      ['topicPickerModal', 'groupPickerModal', 'catalogModal', 'quizSetupModal', 'memorySetupModal', 'seekSetupModal', 'settingsModal'].forEach(function(id) {
         var el = $(id);
         if (el) el.classList.remove('open');
       });
@@ -3282,6 +3393,7 @@ window.HLApp = (function() {
 
     document.addEventListener('keydown', function(e) {
       if (window.HLFeatures && window.HLFeatures.handleKeydown(e)) return;
+      if (window.HLSeekGame && window.HLSeekGame.handleKeydown(e)) return;
       if (!isShieldActive()) return;
       var key = (e.key || '').toLowerCase();
       var inInput = isEditableEl(document.activeElement);
@@ -3389,6 +3501,9 @@ window.HLApp = (function() {
     if (window.HLFeatures) window.HLFeatures.refreshTimeSettingsSummary();
     syncSegRow('setDeviceRow', S.user.deviceType || 'phone');
     syncSegRow('setLearnLangRow', S.learnLang);
+    syncSegRow('setBridgePresetRow', S.bridgePreset || 'en_is');
+    if ($('setBridgeCustomInput')) $('setBridgeCustomInput').value = S.bridgeCustomText || '';
+    updateSettingsBridgePreview();
     syncSegRow('setWaitSpeechRow', S.waitSpeechLock ? '1' : '0');
     syncSegRow('setCallByNameRow', S.callByName ? '1' : '0');
     if ($('setChildCallName')) $('setChildCallName').value = S.childCallName || '';
@@ -3468,6 +3583,7 @@ window.HLApp = (function() {
       saveBootSnapshot(S.user.username, res);
     }
     loadEffectiveLangPrefs();
+    loadBridgePrefs();
     loadChildCallPrefs();
     loadQuizPrefs();
     loadFavorites();
@@ -3484,6 +3600,7 @@ window.HLApp = (function() {
 
     if (window.HLFeatures) window.HLFeatures.onUserHydrated();
     if (window.HLMemoryAward) window.HLMemoryAward.onUserHydrated();
+    if (window.HLSeekGame) window.HLSeekGame.onUserHydrated();
 
     $('loginScreen').style.display = 'none';
     if (!S.user.deviceType) {
@@ -3710,6 +3827,9 @@ window.HLApp = (function() {
           window.HLMemoryAward.refreshCardLabels();
         }
         showToast(S.learnLang === 'both' ? '🌐 Chế độ Song ngữ (Việt → Anh)' : (S.learnLang === 'en' ? '🗣️ Chỉ đọc Tiếng Anh' : '🗣️ Chỉ đọc Tiếng Việt'));
+      } else if (S.mode === 'seek' && window.HLSeekGame) {
+        window.HLSeekGame.toggleSeekLang();
+        syncLangButtonUI();
       } else {
         S.quizLang = S.quizLang === 'vi' ? 'en' : 'vi';
         saveLocalLangPrefs(true);
@@ -4027,15 +4147,18 @@ window.HLApp = (function() {
     $('btnOpenSettings').onclick = openSettingsModal;
     $('btnCloseSettings').onclick = function() { $('settingsModal').classList.remove('open'); };
     $('settingsModal').onclick = function(e) { if (e.target === $('settingsModal')) $('settingsModal').classList.remove('open'); };
-    ['setDeviceRow', 'setLearnLangRow', 'setWaitSpeechRow', 'setCallByNameRow', 'setQuizLangRow', 'setQuizChoicesRow'].forEach(function(rowId) {
+    ['setDeviceRow', 'setLearnLangRow', 'setBridgePresetRow', 'setWaitSpeechRow', 'setCallByNameRow', 'setQuizLangRow', 'setQuizChoicesRow'].forEach(function(rowId) {
       $(rowId).addEventListener('click', function(e) {
         var b = e.target.closest('.seg-opt');
-        if (b) { syncSegRow(rowId, b.dataset.val); if (rowId === 'setCallByNameRow') updateSettingsCallNamePreview(); }
+        if (b) { syncSegRow(rowId, b.dataset.val); if (rowId === 'setCallByNameRow') updateSettingsCallNamePreview(); if (rowId === 'setBridgePresetRow') updateSettingsBridgePreview(); }
       });
     });
 
     if ($('setChildCallName')) {
       $('setChildCallName').oninput = updateSettingsCallNamePreview;
+    }
+    if ($('setBridgeCustomInput')) {
+      $('setBridgeCustomInput').oninput = updateSettingsBridgePreview;
     }
 
     $('btnSaveSettings').onclick = function() {
@@ -4046,6 +4169,9 @@ window.HLApp = (function() {
       S.callByName = getSegRowVal('setCallByNameRow') === '1';
       S.childCallName = $('setChildCallName') ? $('setChildCallName').value.trim() : '';
       saveChildCallPrefs();
+      S.bridgePreset = getSegRowVal('setBridgePresetRow') || 'en_is';
+      S.bridgeCustomText = $('setBridgeCustomInput') ? $('setBridgeCustomInput').value.trim() : '';
+      saveBridgePrefs();
       var newQuizLang = getSegRowVal('setQuizLangRow') || 'vi';
       var newChoices = Number(getSegRowVal('setQuizChoicesRow')) || 3;
 
@@ -4142,6 +4268,7 @@ window.HLApp = (function() {
       clearQuizTimers();
       if (window.HLFeatures) window.HLFeatures.onLogoutCleanup();
       if (window.HLMemoryAward) window.HLMemoryAward.onLeaveMemoryMode();
+      if (window.HLSeekGame) window.HLSeekGame.onLeaveSeekMode();
       S.isGuest = false;
       S.auth = null; S.user = null; S.quizStartedOnce = false; S.progressDirty = false;
       $('settingsModal').classList.remove('open');
@@ -4203,7 +4330,7 @@ window.HLApp = (function() {
 
     // Đăng ký PWA Service Worker (chỉ trên GitHub Pages / tên miền ngoài) để mở tức thì 0,3s & chạy Offline thực thụ!
     if (window.HL_IS_EXTERNAL_HOST && 'serviceWorker' in navigator) {
-      try { navigator.serviceWorker.register('./sw.js?v=11.1').catch(function() {}); } catch (e) {}
+      try { navigator.serviceWorker.register('./sw.js?v=12').catch(function() {}); } catch (e) {}
     }
 
     window.addEventListener('online', function() {
@@ -4242,6 +4369,7 @@ window.HLApp = (function() {
                   mergeLocalProgressWithServer(res.progress);
                   $('scoreVal').textContent = String(S.progress.totalStars || 0);
                   if (window.HLMemoryAward) window.HLMemoryAward.syncStarDisplay();
+    if (window.HLSeekGame) window.HLSeekGame.syncStarDisplay();
                   var newVer = String((res.config && res.config.DATA_VERSION) || '');
                   var newUnl = String((res.user && res.user.unlockedTopics) || '');
                   if (newVer !== prevDataVer || newUnl !== prevUnlocked) {

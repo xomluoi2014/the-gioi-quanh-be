@@ -18,7 +18,9 @@ window.HLMemoryAward = (function() {
     mismatchTimer: null,
     loadToken: 0,
     startedOnce: false,
-    victoryOnReplay: null
+    victoryOnReplay: null,
+    victoryAutoTimer: null,
+    victoryBaseLabel: '▶ Chơi vòng mới ngay'
   };
 
   var LS_MEM_PREFS_KEY = 'hl_gas_mem_prefs_v1';
@@ -304,21 +306,56 @@ window.HLMemoryAward = (function() {
   // ============================================================================
   // 2. MODAL CHIẾN THẮNG VÒNG CHƠI (DÙNG CHUNG CHO ĐỐ BÉ 5/10 CÂU & LẬT THẺ)
   // ============================================================================
+  function clearVictoryAutoTimer() {
+    clearInterval(M.victoryAutoTimer);
+    M.victoryAutoTimer = null;
+  }
+
+  function closeRoundVictoryModal() {
+    clearVictoryAutoTimer();
+    var m = $('roundVictoryModal');
+    if (m) m.classList.remove('open');
+  }
+
   function openRoundVictoryModal(opts) {
     opts = opts || {};
+    clearVictoryAutoTimer();
     var app = getApp();
     M.victoryOnReplay = typeof opts.onReplay === 'function' ? opts.onReplay : null;
+    M.victoryBaseLabel = opts.replayLabel || '▶ Chơi vòng mới ngay';
     $('victoryEmoji').textContent = opts.emoji || '🏆';
     $('victoryTitle').textContent = opts.title || 'Hoan hô bé xuất sắc!';
     $('victoryDesc').textContent = opts.desc || 'Bé đã hoàn thành xuất sắc vòng chơi!';
     $('victoryStarsPill').textContent = opts.bonusText || '⭐ +2 sao thưởng';
-    $('btnVictoryPlayAgain').textContent = opts.replayLabel || '▶ Chơi vòng mới ngay';
+    $('btnVictoryPlayAgain').textContent = M.victoryBaseLabel;
     $('roundVictoryModal').classList.add('open');
 
     var vw = window.innerWidth || 400, vh = window.innerHeight || 600;
     app.launchFireworks(vw * 0.3, vh * 0.35);
     setTimeout(function() { app.launchFireworks(vw * 0.7, vh * 0.35); }, 260);
     setTimeout(function() { app.launchFireworks(vw * 0.5, vh * 0.28); }, 520);
+
+    // Tự động sang ván mới sau 5 giây để bé 2-5 tuổi không phải tự bấm nút!
+    var autoSec = (typeof opts.autoNextSec === 'number') ? opts.autoNextSec : 5;
+    if (autoSec > 0 && M.victoryOnReplay) {
+      var remain = autoSec;
+      $('btnVictoryPlayAgain').textContent = M.victoryBaseLabel + ' (' + remain + 's)';
+      M.victoryAutoTimer = setInterval(function() {
+        var modalEl = $('roundVictoryModal');
+        if (!modalEl || !modalEl.classList.contains('open')) {
+          clearVictoryAutoTimer();
+          return;
+        }
+        remain--;
+        if (remain <= 0) {
+          var cb = M.victoryOnReplay;
+          closeRoundVictoryModal();
+          if (typeof cb === 'function') cb();
+        } else {
+          $('btnVictoryPlayAgain').textContent = M.victoryBaseLabel + ' (' + remain + 's)';
+        }
+      }, 1000);
+    }
   }
 
   // ============================================================================
@@ -623,25 +660,26 @@ window.HLMemoryAward = (function() {
       };
     }
 
-    // Round Victory Modal
+    // Round Victory Modal (hủy tự chuyển ngay khi phụ huynh bấm bất kỳ nút nào)
     if ($('btnVictoryPlayAgain')) {
       $('btnVictoryPlayAgain').onclick = function() {
         getApp().unlockAudio();
-        $('roundVictoryModal').classList.remove('open');
-        if (typeof M.victoryOnReplay === 'function') M.victoryOnReplay();
+        var cb = M.victoryOnReplay;
+        closeRoundVictoryModal();
+        if (typeof cb === 'function') cb();
       };
     }
     if ($('btnVictoryOpenAward')) {
       $('btnVictoryOpenAward').onclick = function() {
-        $('roundVictoryModal').classList.remove('open');
+        closeRoundVictoryModal();
         openAwardCardModal();
       };
     }
     if ($('btnVictoryClose')) {
-      $('btnVictoryClose').onclick = function() { $('roundVictoryModal').classList.remove('open'); };
+      $('btnVictoryClose').onclick = function() { closeRoundVictoryModal(); };
     }
     if ($('roundVictoryModal')) {
-      $('roundVictoryModal').onclick = function(e) { if (e.target === $('roundVictoryModal')) $('roundVictoryModal').classList.remove('open'); };
+      $('roundVictoryModal').onclick = function(e) { if (e.target === $('roundVictoryModal')) closeRoundVictoryModal(); };
     }
 
     // Award Card Modal
@@ -688,8 +726,10 @@ window.HLMemoryAward = (function() {
     },
     onLeaveMemoryMode: function() {
       clearMemoryTimers();
+      closeRoundVictoryModal();
       $('memorySetupModal').classList.remove('open');
     },
+    closeRoundVictoryModal: closeRoundVictoryModal,
     refreshCardLabels: function() {
       var S = getS();
       var grid = $('memoryGrid');

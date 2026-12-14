@@ -15,7 +15,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" href="icon.svg">
-  <link rel="stylesheet" href="styles.css?v=11.1">
+  <link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body class="device-phone">
   <div class="bg-stage" id="bgStage" data-preset="forest" aria-hidden="true">
@@ -144,6 +144,7 @@
           <button type="button" class="mode-btn active" id="btnModeLearn" role="tab"><span class="mb-ic">🎲</span><span class="mb-tx">Học</span></button>
           <button type="button" class="mode-btn" id="btnModeQuiz" role="tab"><span class="mb-ic">🎯</span><span class="mb-tx">Đố bé</span></button>
           <button type="button" class="mode-btn" id="btnModeMemory" role="tab"><span class="mb-ic">🃏</span><span class="mb-tx">Lật thẻ</span></button>
+          <button type="button" class="mode-btn" id="btnModeSeek" role="tab"><span class="mb-ic">🔍</span><span class="mb-tx">Tìm hình</span></button>
           <button type="button" class="mode-btn" id="btnModeSlide" role="tab"><span class="mb-ic">📺</span><span class="mb-tx">Chiếu</span></button>
         </div>
       </div>
@@ -191,6 +192,16 @@
       </button>
       <button type="button" class="tool-btn icon-only-xs" id="btnMemoryRestart" style="display:none;" title="Chơi lại ván mới">
         <span>🔄</span><span class="hide-xs">Ván mới</span>
+      </button>
+
+      <button type="button" class="tool-btn grow btn-setup-seek" id="btnOpenSeekSetup" style="display:none;" title="Chọn chủ đề, số hình &amp; chế độ Tìm hình">
+        <span>🔍</span><span>Chọn đề tìm</span>
+      </button>
+      <button type="button" class="tool-btn icon-only-xs" id="btnSeekNextBoard" style="display:none;" title="Tráo bảng câu mới ngay">
+        <span>🔀</span><span class="hide-xs">Đổi bảng</span>
+      </button>
+      <button type="button" class="tool-btn icon-only-xs btn-seek-back-tv" id="btnSeekBackTv" style="display:none;" title="Quay về Sảnh Tivi">
+        <span>📺</span><span class="hide-xs">Sảnh TV</span>
       </button>
 
       <button type="button" class="tool-btn icon-only-xs btn-kid-lock" id="btnKidLock" title="Khóa màn hình cho bé chơi (ẩn hết nút phụ)">
@@ -342,7 +353,47 @@
     </main>
   </section>
 
-  <!-- Nút mở khóa góc trên bên phải khi bật Khóa Bé Chơi ở chế độ Học, Đố bé & Lật thẻ -->
+  <!-- CHẾ ĐỘ 5: TRÒ CHƠI TINH MẮT TÌM HÌNH (12 / 16 / 20 HÌNH · TỰ CHẠM & CHỈ XEM TIVI 10->1) -->
+  <section class="view-panel" id="seekView">
+    <main class="seek-main">
+      <div class="seek-top-strip" id="seekTopStrip">
+        <button type="button" class="quiz-summary-btn" id="btnSeekSummaryStrip" title="Bấm để đổi chủ đề, số hình hoặc chế độ Tự chạm / Chỉ xem">
+          <span id="seekSummaryText">🔍 Tìm hình · 20 hình · Tự chạm</span>
+        </button>
+        <div class="seek-tv-quick-btns" id="seekWatchActions" style="display:none;">
+          <button type="button" class="seek-action-pill seek-reveal-pill" id="btnSeekRevealNow" title="Khoanh tròn đáp án ngay (OK / Space)">⭕ Khoanh ngay</button>
+          <button type="button" class="seek-action-pill" id="btnSeekPause" title="Tạm dừng / Tiếp tục đếm ngược">⏸️</button>
+        </div>
+      </div>
+
+      <section class="prompt-bar seek-prompt-bar">
+        <button type="button" class="prompt-card" id="btnSeekPrompt" aria-label="Nghe lại câu hỏi tìm hình">
+          <span class="speaker-bubble" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor" fill-opacity="0.22"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          </span>
+          <span class="prompt-texts">
+            <span class="prompt-question" id="seekPromptQuestion">Tìm hình <span class="prompt-target">...</span> ở đâu nào?</span>
+            <span class="prompt-sub" id="seekPromptSub">Bé hãy tinh mắt tìm và chạm vào đúng hình nhé!</span>
+          </span>
+        </button>
+
+        <div class="seek-prompt-side">
+          <div class="seek-countdown-badge" id="seekCountdownBadge" style="display:none;" title="Thời gian đếm ngược">
+            <span class="scb-lbl">Đếm ngược</span>
+            <span class="scb-num" id="seekCountdownNum">10</span>
+          </div>
+          <div class="star-badge seek-star-badge" id="seekStarBadge" title="Tổng sao tích lũy">⭐ <span id="seekScoreVal">0</span></div>
+          <button type="button" class="seek-hint-btn" id="btnSeekHint" title="Nhá sáng gợi ý vị trí">💡</button>
+        </div>
+      </section>
+
+      <div class="seek-board-wrap">
+        <div class="seek-grid" id="seekGrid" data-count="20"></div>
+      </div>
+    </main>
+  </section>
+
+  <!-- Nút mở khóa góc trên bên phải khi bật Khóa Bé Chơi ở chế độ Học, Đố bé, Lật thẻ & Tìm hình -->
   <div class="kid-unlock-anchor" id="kidUnlockAnchor">
     <span class="slide-unlock-hint" id="kidUnlockHint">Giữ 1,5s để mở</span>
     <button type="button" class="slide-unlock-btn" id="btnKidUnlock" title="Nhấn giữ 1,5 giây để mở khóa màn hình" aria-label="Nhấn giữ 1,5 giây để mở khóa màn hình">
@@ -498,6 +549,21 @@
       </div>
 
       <div class="settings-section">
+        <h4>🔗 Câu nối khi đọc Song ngữ (Việt → Anh)</h4>
+        <div class="seg-row bridge-seg-row" id="setBridgePresetRow">
+          <button type="button" class="seg-opt active" data-val="en_is">✨ Tiếng Anh là</button>
+          <button type="button" class="seg-opt" data-val="read_en">🗣️ Đọc tiếng Anh là</button>
+          <button type="button" class="seg-opt" data-val="aka">💬 Hay còn gọi là</button>
+          <button type="button" class="seg-opt" data-val="none">⚡ Không câu nối</button>
+          <button type="button" class="seg-opt" data-val="custom">✏️ Tự nhập</button>
+        </div>
+        <div id="setBridgeCustomWrap" class="child-name-box" style="display:none;">
+          <input type="text" id="setBridgeCustomInput" name="hl_bilingual_bridge_custom" class="adm-input" autocomplete="off" spellcheck="false" placeholder="Nhập câu nối tùy ý (VD: trong tiếng Anh là)...">
+        </div>
+        <div id="setBridgePreview" class="child-name-preview">🔊 Mẫu đọc: "Con sư tử, Tiếng Anh là... Lion"</div>
+      </div>
+
+      <div class="settings-section">
         <h4>🔒 Chế độ chuyển thẻ khi Học</h4>
         <div class="seg-row" id="setWaitSpeechRow">
           <button type="button" class="seg-opt active" data-val="1">☑️ Nghe hết mới chuyển</button>
@@ -565,6 +631,7 @@
     </div>
     <div class="tv-top-actions">
       <span class="tv-time-badge" id="tvTimeBadge" style="display:none;">⏱️ Còn 30 phút</span>
+      <button type="button" class="tv-big-btn tv-focusable tv-btn-seek" id="btnTvOpenSeek">🔍 Tìm hình (10s)</button>
       <button type="button" class="tv-big-btn tv-focusable" id="btnTvOpenSettings">⚙️ Cài đặt chiếu</button>
       <button type="button" class="tv-big-btn tv-focusable" id="btnTvOpenBadges">🏅 Huy hiệu</button>
       <button type="button" class="tv-big-btn tv-focusable" id="btnTvFullscreen">⛶ Toàn màn</button>
@@ -1469,11 +1536,80 @@
   </div>
 </div>
 
+
+<div class="modal-backdrop" id="seekSetupModal" role="dialog" aria-modal="true">
+  <div class="sheet-box quiz-setup-sheet">
+    <div class="sheet-head compact-head">
+      <span class="sheet-title">🔍 Chọn Bài Tinh Mắt Tìm Hình</span>
+      <button type="button" class="close-btn" id="btnCloseSeekSetup">✕</button>
+    </div>
+    <div class="quiz-setup-controls compact-controls">
+      <div class="qs-compact-row1">
+        <div class="qs-seg" id="skStyleSeg">
+          <button type="button" class="qs-seg-btn active" data-val="touch">👆 Bé tự chạm</button>
+          <button type="button" class="qs-seg-btn" data-val="watch">📺 Chỉ xem (Tivi)</button>
+        </div>
+        <div class="qs-seg" id="skLangSeg">
+          <button type="button" class="qs-seg-btn active" data-val="vi"><svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#DA251D"/><polygon points="15,4 16.6,8.8 21.6,8.8 17.5,11.8 19.1,16.6 15,13.6 10.9,16.6 12.5,11.8 8.4,8.8 13.4,8.8" fill="#FFFF00"/></svg> Việt</button>
+          <button type="button" class="qs-seg-btn" data-val="en"><svg class="flag-svg" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#012169"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#FFF" stroke-width="4.2"/><path d="M0,0 L30,20 M30,0 L0,20" stroke="#C8102E" stroke-width="2"/><path d="M15,0 V20 M0,10 H30" stroke="#FFF" stroke-width="6"/><path d="M15,0 V20 M0,10 H30" stroke="#C8102E" stroke-width="3.6"/></svg> Anh</button>
+        </div>
+      </div>
+
+      <div class="qs-goal-row">
+        <span class="qs-goal-lbl">🧩 Số hình trên bảng:</span>
+        <div class="qs-seg" id="skGridSeg">
+          <button type="button" class="qs-seg-btn" data-val="12">12 hình</button>
+          <button type="button" class="qs-seg-btn" data-val="16">16 hình</button>
+          <button type="button" class="qs-seg-btn active" data-val="20">20 hình</button>
+        </div>
+      </div>
+
+      <div class="qs-goal-row" id="skWatchRow" style="display:none;">
+        <span class="qs-goal-lbl">⏱️ Đếm ngược tự khoanh:</span>
+        <div class="qs-seg" id="skCountdownSeg">
+          <button type="button" class="qs-seg-btn" data-val="5">5 giây</button>
+          <button type="button" class="qs-seg-btn active" data-val="10">10 giây</button>
+          <button type="button" class="qs-seg-btn" data-val="15">15 giây</button>
+        </div>
+      </div>
+
+      <div class="qs-toggles-grid" id="skTouchOptionsWrap">
+        <label class="qs-nowrong-toggle" for="skNoWrongCheck">
+          <input type="checkbox" id="skNoWrongCheck">
+          <span class="qs-nowrong-switch" aria-hidden="true"></span>
+          <span class="qs-nowrong-text">🛡️ Không cho chọn nhầm <small>(bấm sai không phản hồi)</small></span>
+        </label>
+        <label class="qs-nowrong-toggle" for="skAudioOnlyCheck">
+          <input type="checkbox" id="skAudioOnlyCheck">
+          <span class="qs-nowrong-switch" aria-hidden="true"></span>
+          <span class="qs-nowrong-text">👂 Ẩn chữ câu hỏi <small>(chỉ nghe loa tìm hình)</small></span>
+        </label>
+        <label class="qs-nowrong-toggle" for="skAutoHintCheck">
+          <input type="checkbox" id="skAutoHintCheck" checked>
+          <span class="qs-nowrong-switch" aria-hidden="true"></span>
+          <span class="qs-nowrong-text">💡 Gợi ý nhẹ sau 12 giây <small>(nhá viền vàng nếu bé tìm lâu)</small></span>
+        </label>
+      </div>
+
+      <input type="text" id="skSearchInput" class="qs-search-input compact-input" placeholder="🔍 Tìm chủ đề hoặc nhóm con...">
+      <div class="qs-quick-bar compact-quick">
+        <button type="button" class="qs-quick-btn" id="btnSkSelectAll">☑️ Hết</button>
+        <button type="button" class="qs-quick-btn" id="btnSkClearAll">⬜ Bỏ</button>
+      </div>
+    </div>
+    <div class="qs-tree-body" id="skTreeBody"></div>
+    <div class="qs-footer compact-footer">
+      <button type="button" class="qs-start-btn" id="btnStartSeekFromSetup">▶ BẮT ĐẦU TÌM HÌNH</button>
+    </div>
+  </div>
+</div>
+
   <script src="config.js?v=10"></script>
   <script src="api-bridge.js?v=11"></script>
-  <script src="app.js?v=11.1"></script>
-  <script src="tv-features.js?v=11"></script>
-  <script src="memory-award.js?v=11.1"></script>
+  <script src="app.js?v=12"></script>
+  <script src="tv-features.js?v=12"></script>
+  <script src="memory-award.js?v=12"></script>
+  <script src="seek-game.js?v=12"></script>
   <script src="admin.js?v=11"></script>
 </body>
 </html>

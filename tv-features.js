@@ -614,6 +614,7 @@ window.HLFeatures = (function() {
     var app = getApp(), S = getS();
     app.clearQuizTimers();
     app.stopAllSpeech();
+    if (window.HLSeekGame) window.HLSeekGame.onLeaveSeekMode();
     if (S.slideActive) stopSlideTimersOnly();
     ensureDefaultSlideGroupsSelected();
     S.slideExpandedTopics.clear();
